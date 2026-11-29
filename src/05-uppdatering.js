@@ -10,7 +10,7 @@
     }
     if (P.bowHold > 0 && P.pwrCd <= 0 && P.arrows > 0) {        // v3.7.2: kraftpilen laddas, ljus dras in mot bågen
       P.shotT = 0.35; var chg = Math.min(1, P.bowHold / C.powers.arrow.charge); if (P.bowHold > 0.15 && chg < 1) chargeSoundStart('bow', 1.8, C.powers.arrow.charge - P.bowHold);   // v3.8: inte vid korta tryck
-      if (chg >= 1 && !P.bowFull) { P.bowFull = true; fx.push({ k: 'bash', x: P.x, y: P.y + 4, t: 0.3, life: 0.3, R: 30 }); sfx('click'); }   // v3.7.3: redo
+      if (chg >= 1 && !P.bowFull) { P.bowFull = true; fx.push({ k: 'pwr', x: P.x, y: P.y + 4, t: 0.3, life: 0.3, R: 30 }); sfx('click'); }   // v3.7.3: redo
       if (chg < 1) P.bowFull = false;
       if (Math.random() < dt * (10 + 30 * chg)) { var ia = Math.random() * 6.283, ir = 34 + Math.random() * 14; fx.push({ k: 's', x: P.x + Math.cos(ia) * ir, y: P.y - 4 + Math.sin(ia) * ir, vx: -Math.cos(ia) * ir * 2.4, vy: -Math.sin(ia) * ir * 2.4, t: 0.4, life: 0.4, s: 1.6 + chg, col: chg >= 1 ? '#ffffff' : '#9fe0ff' }); }
     }
@@ -44,7 +44,7 @@
     if (P.tired && P.stamina >= maxSt * 0.35) P.tired = false;
     var runWant = P.moving && (held('run') || (touch.joyId !== null && Math.hypot(touch.jx, touch.jy) > 0.92));
     P.running = runWant && !P.tired && P.stamina > 0 && !P.blocking;
-    if (P.running) { P.stamina -= dt; P.restT = 0; if (P.stamina <= 0) { P.stamina = 0; P.tired = true; } if (Math.random() < dt * 14) sparks(P.x - P.fx * 8, P.y + 11, biome.i === 3 ? '#ffffff' : '#cdbf9a', 1); }
+    if (P.running) { P.stamina -= dt; P.restT = 0; if (P.stamina <= 0) { P.stamina = 0; P.tired = true; if (!P.tips.tired) { P.tips.tired = 1; say('Orken tog slut! Gå en stund så fylls mätaren under gubben igen.' + (P.endure < C.powers.endure.stamina.length - 1 ? ' Kraften Uthållighet i smedjan ger mer ork.' : '')); } }   /* v3.9: tips första gången */ if (Math.random() < dt * 14) sparks(P.x - P.fx * 8, P.y + 11, biome.i === 3 ? '#ffffff' : '#cdbf9a', 1); }
     else { P.restT = (P.restT || 0) + dt; if (P.restT > EN.delay) P.stamina = Math.min(maxSt, P.stamina + EN.regen[P.endure || 0] * dt); }
     if (ax || ay) {
       var l = Math.hypot(ax, ay), sp = Math.min(1, l * 1.4); ax /= l; ay /= l; P.fx = ax; P.fy = ay;
@@ -131,7 +131,7 @@
           var l2 = Math.hypot(a.vx, a.vy) || 1, kb = C.monsters.knockback * 0.4 * (m.type === 'boss' ? 0.25 : 1);
           m.hp -= a.dmg; m.hit = 0.12; m.pop = 0; m.kx = a.vx / l2 * kb; m.ky = a.vy / l2 * kb;
           sparks(m.x, m.y, PAL.bolt, 5); floatText(m.x, m.y - m.r - 8, fmt(a.dmg), '#ffffff'); sfxFile('traff', 'hit', 1.2);
-          if (a.power) { sparks(m.x, m.y, '#bfe8ff', 12); fx.push({ k: 'bash', x: m.x, y: m.y, t: 0.25, life: 0.25, R: 26 }); freeze(0.04); addTrauma(0.2); }   // v3.7.2: ljusutbrott vid varje träff
+          if (a.power) { sparks(m.x, m.y, '#ecd2ff', 12); fx.push({ k: 'pwr', x: m.x, y: m.y, t: 0.25, life: 0.25, R: 26 }); freeze(0.04); addTrauma(0.2); }   // v3.7.2: ljusutbrott vid varje träff
           if (a.power && a.pierce > 1) { a.pierce--; a.hits.push(m); continue; }
           return false;
         }
@@ -414,7 +414,8 @@
   }
   function releaseBow() {
     if (!(P.bowHold > 0)) return;
-    var full = P.bowHold >= C.powers.arrow.charge && P.pwrCd <= 0; P.bowHold = 0; chargeSoundStop('bow'); shoot(full);
+    var full = P.bowHold >= C.powers.arrow.charge && P.pwrCd <= 0, early = !full && P.pwrCd <= 0 && P.bowHold > 0.25 && P.arrows > 0; P.bowHold = 0; chargeSoundStop('bow'); shoot(full);
+    if (full) earlyN.parrow = 0; else if (early) earlyRelease('parrow');   // v3.9
   }
   function shoot(power) {                                     // pilbåge: först det närmaste framför gubben, annars närmaste monster runt om
     if (state !== 'play' || P.blocking) return;
@@ -433,6 +434,7 @@
     var ar = { x: P.x + dx * 12, y: P.y - 4 + dy * 12, vx: dx * B.speed, vy: dy * B.speed, left: B.range[P.bow], dmg: arrowDamage(), head: P.arrowHead };
     if (power) {
       ar.power = true; ar.dmg *= PA.dmgMul[P.parrow]; ar.pierce = PA.pierce[P.parrow]; ar.hits = []; ar.left *= PA.rangeMul; ar.vx *= 1.25; ar.vy *= 1.25; ar.trail = [];
+      tipUsed('parrow', 'Snyggt! Kraftpilen går igenom flera monster. Ringen ' + (touchMode ? 'runt Skjut' : 'nere till vänster') + ' fylls igen när den är redo.');
       P.pwrCd = PA.cooldown[P.parrow]; addTrauma(0.45); freeze(0.05); sfx('charge');   // v3.7.2: blixt vid bågen och rekyl
       fx.push({ k: 'bash', x: P.x + dx * 14, y: P.y - 4 + dy * 14, t: 0.3, life: 0.3, R: 34 });
       sparks(P.x + dx * 16, P.y - 4 + dy * 16, '#bfe8ff', 12);

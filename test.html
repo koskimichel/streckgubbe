@@ -433,6 +433,39 @@
     s.toTitle();
   }
 
+  // ---------- guidning och redo-ringar (v3.9) ----------
+  async function testGuide() {
+    grp('Guidning för krafterna');
+    clearSaves(); await reloadGame(); var s = S(); s.setDiff('latt'); s.playSlot(1); await wait(100); ensurePlay();
+    var P = s.P, i;
+    s.go(3); ensurePlay(); s.mons.length = 0; s.prey.length = 0;
+    Object.assign(P, { moon: 20, shield: 1, bow: 1, arrows: 10, sword: 5, x: 300, y: 300, fx: 1, fy: 0, inv: 99, hp: 999, cd: 0, spinCd: 0, pwrCd: 0, blocking: false });
+    s.forge(); s.tab(2); s.buy(0); key('Escape'); s.step(0.05);
+    var g1 = s.powerGuide();
+    check('efter köpet av snurrslaget visas Prova-rutan', P.spin === 1 && P.tips.spin === 1 && g1 && g1.power === 'spin', g1 && g1.t);
+    check('på datorn visas en ring för snurrslaget nere till vänster', s.badges() === 1, s.badges());
+    for (i = 0; i < 2; i++) { keyDown(' '); s.step(0.5); keyUp(' '); s.step(0.3); }
+    check('släpper man för tidigt två gånger kommer ett tips', /för tidigt/.test(s.msg) && P.spinCd <= 0, s.msg);
+    keyDown(' '); s.step(1.2); keyUp(' '); s.step(0.1);
+    var m1 = s.msg;
+    check('första snurrslaget tar bort Prova-rutan och berömmer', P.tips.spin === 2 && !s.powerGuide() && /Snyggt/.test(m1), m1);
+    keyDown(' '); s.step(1.0); keyUp(' '); s.step(0.05);
+    check('håller man in medan snurren laddar om förklaras ringen', P.spinCd > 0 && /laddar om/.test(s.msg), s.msg);
+    s.step(3);
+    s.forge(); s.tab(2); s.buy(2); key('Escape'); s.step(0.05);
+    var g2 = s.powerGuide();
+    check('kraftpilen får också en Prova-ruta och en ring', P.parrow === 1 && g2 && g2.power === 'parrow' && s.badges() === 2, g2 && g2.t);
+    for (i = 0; i < 2; i++) { s.pressBow(); s.step(0.4); s.releaseBow(); s.step(0.6); }
+    check('kraftpilen: tips när man släpper för tidigt', /för tidigt/.test(s.msg), s.msg);
+    s.pressBow(); s.step(0.8); s.releaseBow(); s.step(0.05);
+    check('första kraftpilen tar bort Prova-rutan', P.tips.parrow === 2 && !s.powerGuide(), s.msg);
+    P.stamina = 0.1; P.tired = false; keyDown('c'); keyDown('ArrowRight'); s.step(0.4); keyUp('ArrowRight'); keyUp('c'); s.step(0.05);
+    check('första gången orken tar slut kommer ett tips om att vila och Uthållighet', P.tips.tired === 1 && /Orken/.test(s.msg), s.msg);
+    P.tips = {}; s.toTitle(); await reloadGame(); s = S(); s.playSlot(1); await wait(100); ensurePlay(); P = s.P;
+    check('äldre sparning med krafter: ingen Prova-ruta för dem', P.tips.spin === 2 && P.tips.parrow === 2 && !s.powerGuide(), JSON.stringify(P.tips));
+    s.toTitle();
+  }
+
   // ---------- krafter (v3.7) ----------
   async function testPowers() {
     grp('Krafter med månsten');
@@ -645,7 +678,7 @@
     clearSaves(); await reloadGame();
     var s = S(); s.playSlot(1); await wait(100);
     var P = s.P;
-    Object.assign(P, { hearts: 5, sword: 7, armor: 6, pick: 2, lamp: 2, moon: 3, moonEver: true, bolts: 2, wood: 11, stone: 12, ore: 13, iron: 14, gold: 15, star: 1, hasPick: true, shield: 2, bow: 2, arrows: 17, arrowHead: 1, flax: 4, hide: 3, rod: 1, knife: 1, quiver: 1, spin: 2, bash: 1, parrow: 3, endure: 2, runSeen: true, maxLevel: 9, chests: [2, 8], minedMap: { '1': ['3,3'] }, backSeen: true, flaxSeen: true, treasureSeen: true, bossDone: 5 });
+    Object.assign(P, { hearts: 5, sword: 7, armor: 6, pick: 2, lamp: 2, moon: 3, moonEver: true, bolts: 2, wood: 11, stone: 12, ore: 13, iron: 14, gold: 15, star: 1, hasPick: true, shield: 2, bow: 2, arrows: 17, arrowHead: 1, flax: 4, hide: 3, rod: 1, knife: 1, quiver: 1, spin: 2, bash: 1, parrow: 3, endure: 2, runSeen: true, tips: { spin: 2, bash: 2, parrow: 2, tired: 1 }, maxLevel: 9, chests: [2, 8], minedMap: { '1': ['3,3'] }, backSeen: true, flaxSeen: true, treasureSeen: true, bossDone: 5 });
     var before = snapP(P); s.toTitle(); await reloadGame(); s = S(); s.playSlot(1); await wait(100);
     var after = snapP(s.P), diff = [];
     Object.keys(before).forEach(function (k) { if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) diff.push(k); });
@@ -688,7 +721,7 @@
   async function runAll() {
     btn.disabled = true; results.length = 0; tbl.innerHTML = ''; sum.textContent = 'Kör ...';
     var t0 = performance.now();
-    var steps = [testConfig, testLevels, testOre, testForge, testCombat, testNature, testPortals, testSaves, testStory, testPowers, testKeys, testPad, testPuzzles, testBalance];
+    var steps = [testConfig, testLevels, testOre, testForge, testCombat, testNature, testPortals, testSaves, testStory, testPowers, testGuide, testKeys, testPad, testPuzzles, testBalance];
     for (var i = 0; i < steps.length; i++) {
       try { await steps[i](); } catch (e) { check('testet kraschade', false, e && e.message); }
     }

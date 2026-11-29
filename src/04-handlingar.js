@@ -16,11 +16,22 @@
   // ---------- handlingar ----------
   function tileAt(px, py) { return { x: Math.floor(px / TS), y: Math.floor(py / TS) }; }
 
+  // v3.9: guidning för krafterna. P.tips[k]: 1 = nyss köpt, visa Prova-rutan; 2 = använd. earlyN räknar släpp före hel ring.
+  var earlyN = { spin: 0, parrow: 0 }, tipAt = {}, cdHoldT = 0;
+  function tipOnce(k, t) { if (time - (tipAt[k] == null ? -99 : tipAt[k]) < 25) return; tipAt[k] = time; say(t); }
+  function tipUsed(k, t) { if (P.tips && P.tips[k] === 1) { P.tips[k] = 2; say(t); save(); } }
+  function earlyRelease(k) {
+    if (++earlyN[k] < 2) return; earlyN[k] = 0;
+    tipOnce('early' + k, k === 'spin' ? 'Släppte för tidigt! Håll kvar tills den gula ringen är hel, då snurrar svärdet.' : 'Släppte för tidigt! Håll kvar tills den lila ringen är hel, då blir det en kraftpil.');
+  }
   var chargeSnd = {};                                          // v3.8: uppladdningsljud per kraft (spin, bow)
   function chargeSoundStart(k, rate, secs) { if (chargeSnd[k]) return; var h0 = window.LJUD && LJUD.playFile ? LJUD.playFile('uppladdning', rate, secs) : null; if (h0 && h0.src) chargeSnd[k] = h0; }   // secs: slutar exakt när ringen är full
   function chargeSoundStop(k) { if (chargeSnd[k] && window.LJUD && LJUD.stopFile) LJUD.stopFile(chargeSnd[k], 0.08); chargeSnd[k] = null; }
   function chargeSpin(held, dt) {                              // v3.7: håll in Slå för att ladda snurrslaget, släpp för att snurra
     var S = C.powers.spin;
+    if (P.spin && held && P.spinCd > 0 && !P.blocking && state === 'play') {   // v3.9: håller in medan snurren laddar om
+      cdHoldT += dt; if (cdHoldT > 0.7) { cdHoldT = 0; tipOnce('cd', 'Snurrslaget laddar om. ' + (touchMode ? 'Den gula ringen runt Slå' : 'Den gula ringen nere till vänster') + ' visar när det är redo igen.'); }
+    } else if (!held) cdHoldT = 0;
     if (!P.spin || P.blocking || P.spinCd > 0 || state !== 'play') { P.atkHold = 0; P.spinCharge = 0; chargeSoundStop('spin'); return false; }   // v3.7.3: under omladdningen räknas ingen laddning; håller man kvar börjar ringen om från noll
     if (held) {
       P.atkHold += dt;
@@ -32,7 +43,8 @@
       }
       return false;
     }
-    var fire = P.spinCharge >= 1; P.atkHold = 0; P.spinCharge = 0; chargeSoundStop('spin');
+    var fire = P.spinCharge >= 1, early = !fire && P.atkHold > S.hold + 0.08; P.atkHold = 0; P.spinCharge = 0; chargeSoundStop('spin');
+    if (fire) earlyN.spin = 0; else if (early) earlyRelease('spin');
     if (fire) doSpin();
     return false;
   }
@@ -50,6 +62,7 @@
   }
   function doSpin() {                                          // v3.8: svärdet snurrar runt gubben; varje monster träffas när klingan passerar det (spinSweep)
     var S = C.powers.spin, L = P.spin;
+    tipUsed('spin', 'Snyggt! Snurrslaget träffar alla runt dig. Ringen ' + (touchMode ? 'runt Slå' : 'nere till vänster') + ' fylls igen när det är redo.');
     P.spinCd = S.cooldown[L]; P.spinT = S.time + S.windup; P.spinA0 = Math.atan2(P.fy, P.fx); P.cd = C.player.attackCooldown; sfx('swing'); addTrauma(0.35);
     P.spinDmg = damage() * S.dmgMul[L]; P.spinHits = [];
     var G0 = spinGeo(), tr = Math.ceil((G0.R + 16) / TS), ptx = Math.floor(P.x / TS), pty = Math.floor(G0.cy / TS); P.spinTiles = [];   // rutor som klingan kan nå
@@ -100,6 +113,7 @@
   }
   function shieldBash() {                                      // v3.7: alla monster runt gubben kastas bort och blir yra
     var B = C.powers.bash, L = P.bash, rad = B.radius[L], dmg = damage() * B.dmgMul;
+    tipUsed('bash', 'Snyggt! Sköldknuffen kastar bort monstren och gör dem yra.');
     P.bashCd = B.cooldown[L]; P.blockFlash = 0.35; P.bashT = 0.3; sfx('block'); sfxFile('traff', 'hit', 0.85); addTrauma(0.6); freeze(0.08);
     for (var di = 0; di < 18; di++) { var da = di / 18 * 6.283; fx.push({ k: 'p', x: P.x + Math.cos(da) * 12, y: P.y + 9 + Math.sin(da) * 6, vx: Math.cos(da) * 190, vy: Math.sin(da) * 95 - 25, t: 0.5, life: 0.5, col: biome.i === 3 ? '#ffffff' : '#cdbf9a', s: 2.6 }); }   // damm
     sparks(P.x + P.fx * 14, P.y - 4 + P.fy * 10, '#bfe8ff', 14);

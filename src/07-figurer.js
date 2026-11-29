@@ -544,8 +544,8 @@
     g.restore();
   }
   function drawChargeRings() {
-    if (P.spinCharge > 0) chargeRing(P.spinCharge, '255,210,80');
-    if (P.bowHold > 0 && P.pwrCd <= 0 && P.arrows > 0) chargeRing(Math.min(1, P.bowHold / C.powers.arrow.charge), '124,200,255');
+    if (P.spinCharge > 0) chargeRing(P.spinCharge, PWR.spin);
+    if (P.bowHold > 0 && P.pwrCd <= 0 && P.arrows > 0) chargeRing(Math.min(1, P.bowHold / C.powers.arrow.charge), PWR.parrow);
   }
   function drawPowers() {                                     // v3.7: laddningsringar och snurrslagets svep
     var k;
@@ -588,8 +588,8 @@
       if (a.power) {                                             // v3.7.2: lysande svans och större pil
         g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
         var tr = a.trail || [];
-        for (var ti = 1; ti < tr.length; ti++) { var tk = ti / tr.length; g.strokeStyle = 'rgba(140,210,255,' + 0.6 * tk + ')'; g.lineWidth = 2 + 7 * tk; g.beginPath(); g.moveTo(tr[ti - 1].x, tr[ti - 1].y); g.lineTo(tr[ti].x, tr[ti].y); g.stroke(); }
-        glow(a.x - ux * 4, a.y - uy * 4, 24, '124,200,255', 0.7); glow(a.x, a.y, 10, '255,255,255', 0.6);
+        for (var ti = 1; ti < tr.length; ti++) { var tk = ti / tr.length; g.strokeStyle = 'rgba(' + PWR.parrow + ',' + 0.6 * tk + ')'; g.lineWidth = 2 + 7 * tk; g.beginPath(); g.moveTo(tr[ti - 1].x, tr[ti - 1].y); g.lineTo(tr[ti].x, tr[ti].y); g.stroke(); }
+        glow(a.x - ux * 4, a.y - uy * 4, 24, PWR.parrow, 0.7); glow(a.x, a.y, 10, '255,255,255', 0.6);
         g.restore(); g.save(); g.translate(a.x, a.y); g.scale(1.5, 1.5); g.translate(-a.x, -a.y);
       }
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x - ux * 12, a.y - uy * 12); g.lineTo(a.x, a.y); g.stroke();
@@ -823,9 +823,9 @@
         var wk = 1 - f.t / f.life;
         g.strokeStyle = 'rgba(255,170,80,' + (1 - wk) * 0.9 + ')'; g.lineWidth = 8 * (1 - wk) + 2;
         g.beginPath(); g.arc(f.x, f.y, f.R * wk, 0, 7); g.stroke();
-      } else if (f.k === 'bash') {                         // v3.7: sköldknuffens våg
+      } else if (f.k === 'bash' || f.k === 'pwr') {        // v3.7: sköldknuffens våg (v3.9: kraftpilens träff i lila)
         var bk = 1 - f.t / f.life;
-        g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(160,215,255,' + (1 - bk) * 0.9 + ')'; g.lineWidth = 7 * (1 - bk) + 2;
+        g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(' + (f.k === 'pwr' ? PWR.parrow : PWR.bash) + ',' + (1 - bk) * 0.9 + ')'; g.lineWidth = 7 * (1 - bk) + 2;
         g.beginPath(); g.arc(f.x, f.y, 14 + easeOutCubic(bk) * f.R, 0, 7); g.stroke(); g.restore();
       } else if (f.k === 'r') {                            // ljusring vid power-up
         var rk = 1 - f.t / f.life;

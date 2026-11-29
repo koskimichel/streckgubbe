@@ -1,4 +1,10 @@
-# Malm & Monster (Mines & Monsters), version 3.8.1
+# Malm & Monster (Mines & Monsters), version 3.9
+
+v3.9 (guidning för krafterna, backloggens första punkt, och redo-ringar):
+- Redo-ringar (`readyRing(x, y, r, cdk, rgb, hi, key)`): på plattan runt Slå (guld, snurrslaget), Sköld (isblå, sköldknuffen) och Skjut (lila, kraftpilen). Färgerna ligger i `PWR` (00-start.js) och används också för laddningsringen under gubben, kraftpilens svans och träffvåg (fx `k: 'pwr'`). Ringen: mörkt spår, matt båge med vit prick medan den laddar, hel ring som andas när den är redo, en våg ut när den just blivit redo (`ringFlash[key]`). Prova-rutan pekar med en vit streckad ring som snurrar (inte gul, så den inte blandas ihop med snurrslaget). På datorn/handkontrollen ritar `drawPowerBadges` en ikon per kraft med omladdning nere till vänster med ringen och tangenten (`KS`); `powerBadges()`, `badgeW()` (guidetexten får smalare plats). Ringen fylls medan kraften laddar om och pulserar när den är redo.
+- `P.tips` (sparas): `spin`/`bash`/`parrow` = 1 när kraften köps första gången (i `buy`), 2 när den använts (`tipUsed` i `doSpin`, `shieldBash`, `shoot(power)`, med beröm). `powerGuide()` ger Prova-rutan (`keep`: står kvar i `drawGuideText` tills kraften används; `power` ger gul ring runt knappen/ikonen). Den hänger inte på `settings.guide` (som stängs av efter nivå 1). `closeForge` hoppar över påminnelsen när Prova-rutan visas. Äldre sparningar: krafter man redan har får 2.
+- Tips (`tipOnce`, högst var 25:e s per sort): släpper man snurren eller kraftpilen före hel ring två gånger i rad (`earlyN`, `earlyRelease`); håller man in Slå 0,7 s medan snurren laddar om (`cdHoldT`); första gången orken tar slut (`P.tips.tired`, nämner Uthållighet om den inte är max).
+- Test: `__sg.msg`, `__sg.powerGuide()`, `__sg.badges()`; gruppen Guidning för krafterna.
 
 v3.8.1:
 - HUD (efter användarens skärmdumpar, nivå 6): förrådet ritades in under nivårutan. Nu trycks det ihop i steg (`FITS` i `drawHud`: mindre mellanrum, sedan utan tangentrutor Q/F/E, sedan mindre text) så att allt ryms på en rad; två rader (`hudRows`, `hudExtra` flyttar Nästa-rutan, meddelanden och bossens ruta) bara som sista utväg. Nivårutan visar en lila portal och öppen i stället för portalen är öppen. Test: `__sg.hudRows`, `__sg.hudGap` (glapp till nivårutan, >= 0), `__sg.hudFit` (steget).

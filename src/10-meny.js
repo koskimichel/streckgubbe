@@ -266,14 +266,14 @@
     keys = {}; mouse.down = false; touch.joyId = touch.atkId = touch.eId = null;
     sfx('click'); if (window.LJUD) LJUD.duck(true);
   }
-  function closeForge() { if (state !== 'forge') return; state = 'play'; if (window.LJUD) LJUD.duck(false); if (powerReminder) { say(powerReminder); powerReminder = ''; } }
+  function closeForge() { if (state !== 'forge') return; state = 'play'; if (window.LJUD) LJUD.duck(false); if (powerReminder && !powerGuide()) say(powerReminder); powerReminder = ''; }   // v3.9: Prova-rutan ersätter påminnelsen
   function switchTab(t) { if (forgeTab === t) return; forgeTab = t; forgeSel = 0; sfx('click'); }
   var howToT = 0, powerReminder = '';                            // v3.7.2: Så gör du-rutan lyser efter köp; påminnelse när smedjan stängs
   function howTo(k) {                                            // hur man använder en kraft, tre rader
     var T = touchMode;
     if (k === 'spin') return [T ? 'Håll fingret på högra sidan av skärmen.' : 'Håll in ' + KN('attack') + '.', 'En gul ring växer runt gubben. Släpp när den är hel:', 'svärdet snurrar runt dig och träffar alla nära. Ett kort tryck slår som vanligt.'];
     if (k === 'bash') return ['Tryck snabbt på ' + (T ? 'Sköld-knappen' : KN('shield')) + ' och släpp direkt.', 'Alla monster nära dig knuffas bort och blir yra en stund.', 'Håller du in ' + (T ? 'Sköld' : KN('shield')) + ' skyddar skölden dig som förut.' + (T ? ' Blå ring på knappen = redo.' : '')];
-    if (k === 'parrow') return ['Håll in ' + (T ? 'Skjut-knappen' : KN('bow')) + '. En blå ring växer runt gubben.', 'Släpp när ringen är hel: en kraftpil som går igenom flera monster.', 'Ett kort tryck skjuter en vanlig pil.'];
+    if (k === 'parrow') return ['Håll in ' + (T ? 'Skjut-knappen' : KN('bow')) + '. En lila ring växer runt gubben.', 'Släpp när ringen är hel: en kraftpil som går igenom flera monster.', 'Ett kort tryck skjuter en vanlig pil.'];
     if (k === 'endure') return ['Spring: ' + (T ? 'dra styrspaken ända ut.' : 'håll in ' + KN('run') + ' medan du går.'), 'Mätaren under gubben visar hur länge du orkar.', 'Tom mätare: gubben är trött en liten stund. Mer Uthållighet = längre spring.'];
     return null;
   }
@@ -301,8 +301,9 @@
     else if (r.k === 'endure') { P.endure++; P.stamina = C.powers.endure.stamina[P.endure]; say('Uthållighet nivå ' + P.endure + '! Nu orkar du springa ' + fmt(P.stamina) + ' sekunder.'); }
     else if (r.k === 'spin') { P.spin++; say(P.spin === 1 ? 'Snurrslag! ' + (touchMode ? 'Håll fingret på högra sidan tills ringen är full och släpp.' : 'Håll in ' + KN('attack') + ' tills ringen är full och släpp.') : 'Snurrslaget är nu nivå ' + P.spin + '.'); }
     else if (r.k === 'bash') { P.bash++; say(P.bash === 1 ? 'Sköldknuff! Tryck snabbt på ' + (touchMode ? 'Sköld' : KN('shield')) + ' och släpp direkt.' : 'Sköldknuffen är nu nivå ' + P.bash + '.'); }
-    else if (r.k === 'parrow') { P.parrow++; say(P.parrow === 1 ? 'Kraftpil! Håll in ' + (touchMode ? 'Skjut' : KN('bow')) + ' tills den blå ringen är full och släpp.' : 'Kraftpilen är nu nivå ' + P.parrow + '.'); }
+    else if (r.k === 'parrow') { P.parrow++; say(P.parrow === 1 ? 'Kraftpil! Håll in ' + (touchMode ? 'Skjut' : KN('bow')) + ' tills den lila ringen är full och släpp.' : 'Kraftpilen är nu nivå ' + P.parrow + '.'); }
     else { P.quiver++; say(QUIVER_NAME[P.quiver - 1] + '! Nu kan du bära ' + maxArrows() + ' pilar.'); }
+    if ((r.k === 'spin' || r.k === 'bash' || r.k === 'parrow') && P[r.k] === 1 && !P.tips[r.k]) P.tips[r.k] = 1;   // v3.9: Prova-rutan visas när smedjan stängs
     if (howTo(r.k)) { howToT = 3; powerReminder = { spin: 'Snurrslag: håll in och släpp när ringen är hel.', bash: 'Sköldknuff: tryck snabbt på Sköld.', parrow: 'Kraftpil: håll in Skjut och släpp när ringen är hel.', endure: 'Spring: ' + (touchMode ? 'dra styrspaken ända ut.' : 'håll in ' + KN('run') + '.') }[r.k]; }
     if (r.tab === 2) sfxFile('kraft', 'craft'); else sfx('craft'); powerUp(); save();   // v3.8: krafter har eget ljud
   }
@@ -410,12 +411,21 @@
     g.strokeStyle = 'rgba(10,20,10,0.85)'; g.lineWidth = 4; g.stroke(); g.fillStyle = PAL.bolt; g.fill();
     g.restore();
   }
+  function powerGuide() {                                       // v3.9: Prova den nya kraften, tills man har använt den en gång
+    if (state !== 'play' || !P.tips || guideNow()) return null;   // settings.guide stängs av efter nivå 1, så Prova-rutan hänger inte på den
+    var T = touchMode;
+    if (P.tips.spin === 1 && P.spin) return { keep: true, power: 'spin', t: P.spinCd > 0 ? 'Snurrslaget laddar om. Vänta tills den gula ringen ' + (T ? 'runt Slå' : 'nere till vänster') + ' är hel.' : 'Prova snurrslaget: ' + (T ? 'håll fingret på högra sidan' : 'håll in ' + KN('attack')) + ' tills den gula ringen är hel, släpp sedan.' };
+    if (P.tips.bash === 1 && P.bash && P.shield) return { keep: true, power: 'bash', t: 'Prova sköldknuffen: tryck snabbt på ' + (T ? 'Sköld' : KN('shield')) + ' och släpp direkt.' };
+    if (P.tips.parrow === 1 && P.parrow && P.bow && P.arrows > 0) return { keep: true, power: 'parrow', t: 'Prova kraftpilen: håll in ' + (T ? 'Skjut' : KN('bow')) + ' tills den lila ringen är hel, släpp sedan.' };
+    return null;
+  }
   var guideLast = '', guideShowT = 0;
   function drawGuideText(gd) {                                   // nere i mitten; visas en stund när instruktionen ändras, pilen finns kvar
     if (!gd) return;
     if (gd.t !== guideLast) { guideLast = gd.t; guideShowT = 5; }
+    if (gd.keep && guideShowT < 1) guideShowT = 1;                // v3.9: Prova-rutan står kvar tills kraften är använd
     if (guideShowT <= 0) return;
-    var fs = 16, maxW = touchMode ? LW - 440 : LW - 120, cx = touchMode ? LW / 2 - 45 : LW / 2;
+    var fs = 16, maxW = touchMode ? LW - 440 : LW - 2 * (badgeW() + 30), cx = touchMode ? LW / 2 - 45 : LW / 2;   // v3.9: plats för kraftringarna nere till vänster
     g.save(); g.globalAlpha = Math.min(1, guideShowT / 0.6); g.textBaseline = 'middle';
     g.font = 'bold ' + fs + 'px ' + TXT; var w = g.measureText(gd.t).width + 30;
     if (w > maxW) { fs = Math.max(11, Math.floor(fs * maxW / w)); g.font = 'bold ' + fs + 'px ' + TXT; w = g.measureText(gd.t).width + 30; }
@@ -423,6 +433,61 @@
     tag(x, y, w, 32); rr(g, x, y, w, 32, 9); g.strokeStyle = PAL.bolt; g.lineWidth = 2; g.stroke();
     g.textAlign = 'center'; g.fillStyle = PAL.chalk; g.fillText(gd.t, cx, y + 17); g.textAlign = 'left';
     g.restore();
+  }
+  var ringPrev = {}, ringFlash = {};
+  function readyRing(x, y, r, cdk, rgb, hi, key) {             // v3.9: ring som fylls medan kraften laddar om, blinkar till när den blir redo
+    var k = clamp(cdk || 0, 0, 1), ready = k <= 0, st = -Math.PI / 2;
+    function ring(rad, a0, a1, col, lw) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(x, y, rad, a0, a1); g.stroke(); }
+    function c(al) { return 'rgba(' + rgb + ',' + al + ')'; }
+    if (ready && ringPrev[key] > 0) ringFlash[key] = time;       // just blev den redo
+    ringPrev[key] = k;
+    g.save(); g.lineCap = 'round';
+    ring(r, 0, 7, 'rgba(8,16,8,0.7)', 7);                         // mörkt spår
+    ring(r, 0, 7, c(0.2), 1);
+    g.globalCompositeOperation = 'lighter';
+    if (ready) {                                                  // redo: hel ring som andas lugnt
+      var br = 0.5 + 0.5 * Math.sin(time * 2.6);
+      ring(r, 0, 7, c(0.16 + 0.14 * br), 10);
+      ring(r, 0, 7, c(0.85 + 0.15 * br), 3.5);
+    } else {                                                      // laddar: matt båge med en ljus prick som visar var den är
+      var end = st + (1 - k) * 6.283;
+      ring(r, st, end, c(0.14), 8);
+      ring(r, st, end, c(0.55), 3.5);
+      g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(x + Math.cos(end) * r, y + Math.sin(end) * r, 2.3, 0, 7); g.fill();
+    }
+    var ft = ringFlash[key] != null ? time - ringFlash[key] : 9;
+    if (ft >= 0 && ft < 0.55) { var fk = ft / 0.55;               // en våg ut från ringen när kraften blir redo
+      ring(r, 0, 7, 'rgba(255,255,255,' + (1 - fk) * 0.75 + ')', 3);
+      ring(r + easeOutCubic(fk) * 16, 0, 7, c((1 - fk) * 0.9), 4 * (1 - fk) + 1); }
+    g.globalCompositeOperation = 'source-over';
+    if (hi) {                                                     // Prova-rutan pekar hit: vit streckad ring som snurrar
+      g.setLineDash([7, 6]); g.lineDashOffset = -time * 18;
+      ring(r + 9, 0, 7, 'rgba(250,250,242,' + (0.7 + 0.3 * Math.sin(time * 4)) + ')', 2.5);
+      g.setLineDash([]);
+    }
+    g.restore();
+  }
+  function powerBadges() {                                       // v3.9: krafterna som har omladdning, för datorn och handkontrollen
+    var L = [];
+    if (P.spin > 0) L.push({ k: 'spin', act: 'attack', icon: iconSwordBig, cd: P.spinCd / C.powers.spin.cooldown[P.spin], rgb: PWR.spin });
+    if (P.shield > 0 && P.bash > 0) L.push({ k: 'bash', act: 'shield', icon: iconShieldRound, cd: P.bashCd / C.powers.bash.cooldown[P.bash], rgb: PWR.bash });
+    if (P.bow > 0 && P.parrow > 0) L.push({ k: 'parrow', act: 'bow', icon: iconBow, cd: P.pwrCd / C.powers.arrow.cooldown[P.parrow], rgb: PWR.parrow });
+    return L;
+  }
+  function badgeW() { return touchMode ? 0 : powerBadges().length * 56; }
+  function drawPowerBadges() {                                   // v3.9: nere till vänster: ikon, ring som visar när kraften är redo, tangenten
+    if (touchMode || state !== 'play') return;
+    var L = powerBadges(), pg = powerGuide(), r = 21;
+    L.forEach(function (b, i) {
+      var x = 38 + i * 56, y = LH - 38, ready = b.cd <= 0;
+      g.save(); g.fillStyle = 'rgba(14,30,16,0.95)'; g.beginPath(); g.arc(x, y, r + 6, 0, 7); g.fill(); g.restore();   // tät botten så stenar och gräs inte syns igenom
+      g.save(); g.globalAlpha = ready ? 1 : 0.4; g.translate(x, y - 2); g.scale(0.62, 0.62); b.icon(); g.restore();
+      readyRing(x, y, r + 3, b.cd, b.rgb, pg && pg.power === b.k, b.k);
+      var ks = KS(b.act);
+      if (ks) { g.save(); g.font = 'bold 11px ' + TXT; g.textAlign = 'center'; g.textBaseline = 'middle'; var kw = Math.max(16, g.measureText(ks).width + 8);
+        rr(g, x + 9 - kw / 2 + 6, y + 8, kw, 15, 4); g.fillStyle = 'rgba(16,36,18,0.95)'; g.fill(); g.strokeStyle = 'rgba(250,250,242,0.7)'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = PAL.chalk; g.fillText(ks, x + 15, y + 16); g.restore(); }
+    });
   }
   function drawTouch() {
     if (!touchMode || state !== 'play') return;
@@ -439,15 +504,14 @@
       g.fillText('dra för att gå', 110, LH - 110); g.textAlign = 'left';
     }
     var nearSmelt = smeltPos && Math.hypot(smeltPos.x - P.x, smeltPos.y - P.y) < TS * 2;
+    var pg = powerGuide();
     touchButton(BTN_ATK, touch.atkId !== null, iconSwordBig, 'Slå');
+    if (P.spin > 0) readyRing(BTN_ATK.x, BTN_ATK.y, BTN_ATK.r + 5, P.spinCd / C.powers.spin.cooldown[P.spin], PWR.spin, pg && pg.power === 'spin', 'spin');   // v3.9: gul ring = snurrslaget är redo
     touchButton(BTN_BOLT, touch.boltId != null, iconBolt, 'Blixt', P.bolts === 0, P.bolts || null);
     if (P.shield > 0) touchButton(BTN_SHIELD, touch.shieldId != null, iconShieldRound, 'Sköld');
-    if (P.shield > 0 && P.bash > 0) {                          // v3.7.2: blå ring = knuffen är redo, annars laddar den
-      var bcd = Math.max(0, P.bashCd) / C.powers.bash.cooldown[P.bash]; g.lineCap = 'round'; g.lineWidth = 4;
-      g.strokeStyle = bcd > 0 ? 'rgba(160,215,255,0.55)' : 'rgba(160,215,255,' + (0.55 + 0.4 * Math.sin(time * 5)) + ')';
-      g.beginPath(); g.arc(BTN_SHIELD.x, BTN_SHIELD.y, BTN_SHIELD.r + 5, -1.571, -1.571 + (1 - bcd) * 6.283); g.stroke();
-    }
+    if (P.shield > 0 && P.bash > 0) readyRing(BTN_SHIELD.x, BTN_SHIELD.y, BTN_SHIELD.r + 5, P.bashCd / C.powers.bash.cooldown[P.bash], PWR.bash, pg && pg.power === 'bash', 'bash');   // v3.7.2: blå ring = knuffen är redo
     if (P.bow > 0) touchButton(BTN_BOW, touch.bowId != null, iconBow, 'Skjut', P.arrows === 0, P.arrows || null);
+    if (P.bow > 0 && P.parrow > 0) readyRing(BTN_BOW.x, BTN_BOW.y, BTN_BOW.r + 5, P.pwrCd / C.powers.arrow.cooldown[P.parrow], PWR.parrow, pg && pg.power === 'parrow', 'parrow');   // v3.9: lila ring = kraftpilen är redo
     var em = eMode();
     if (em === 'forge' || nearSmelt) touchButton(BTN_E, touch.eId !== null, iconHammer, 'Smid', false);
     else if (em === 'skin') touchButton(BTN_E, touch.eId !== null, iconKnife, 'Flå', !P.knife);

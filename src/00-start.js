@@ -34,6 +34,7 @@
   var TXT = '"Trebuchet MS", "Segoe UI", Roboto, Arial, sans-serif'; // all text som ska läsas snabbt, även av barn
   var UI = '"Segoe UI", Arial, sans-serif';
   var PAL = { chalk: '#fafaf2', bolt: '#ffe14d', gold: '#f0c94a', heart: '#ff4d6a', night: '#1a1c2b', forest: '#1f4f1d' };
+  var PWR = { spin: '255,210,80', bash: '160,215,255', parrow: '214,140,255' };   // v3.9: en egen färg per kraft: guld snurr, isblå knuff, lila kraftpil
 
   // ---------- hjälpmedel ----------
   function mulberry(seed) {

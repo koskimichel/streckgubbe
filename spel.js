@@ -34,6 +34,7 @@
   var TXT = '"Trebuchet MS", "Segoe UI", Roboto, Arial, sans-serif'; // all text som ska läsas snabbt, även av barn
   var UI = '"Segoe UI", Arial, sans-serif';
   var PAL = { chalk: '#fafaf2', bolt: '#ffe14d', gold: '#f0c94a', heart: '#ff4d6a', night: '#1a1c2b', forest: '#1f4f1d' };
+  var PWR = { spin: '255,210,80', bash: '160,215,255', parrow: '214,140,255' };   // v3.9: en egen färg per kraft: guld snurr, isblå knuff, lila kraftpil
 
   // ---------- hjälpmedel ----------
   function mulberry(seed) {
@@ -171,7 +172,7 @@
       x: 2.5 * TS, y: 2.5 * TS, r: 10, hearts: C.player.startHearts,
       hp: C.player.startHearts * C.player.hpPerHeart,
       str: C.player.startStrength, ore: 0, meat: 1, sword: 0,
-      fx: 1, fy: 0, cd: 0, inv: 0, swing: 0, walk: 0, moving: false, pu: 0, spk: 0, armor: 0, pick: 0, lamp: 0, slow: 0, moon: 0, moonEver: false, vx: 0, vy: 0, icy: 0, bolts: 0, wood: 0, stone: 0, iron: 0, gold: 0, star: 0, treasureSeen: false, bossDone: 0, chests: [], minedMap: {}, maxLevel: 1, flax: 0, hide: 0, rod: 0, knife: 0, quiver: 0, arrowHead: 0, spin: 0, bash: 0, parrow: 0, endure: 0, bashT: 0, spinA0: 0, atkBuf: 0, shards: 0, moonPower: 0, seen: [], spinDmg: 0, spinHits: [], spinTiles: [], stamina: null, tired: false, restT: 0, running: false, runSeen: false, spinCd: 0, bashCd: 0, pwrCd: 0, atkHold: 0, spinCharge: 0, bowHold: 0, spinT: 0, backSeen: false, flaxSeen: false, fish: null, portalLock: false, hasPick: false, shield: 0, bow: 0, arrows: 0, blocking: false, shootCd: 0, shotT: 0, blockFlash: 0, calmT: 0
+      fx: 1, fy: 0, cd: 0, inv: 0, swing: 0, walk: 0, moving: false, pu: 0, spk: 0, armor: 0, pick: 0, lamp: 0, slow: 0, moon: 0, moonEver: false, vx: 0, vy: 0, icy: 0, bolts: 0, wood: 0, stone: 0, iron: 0, gold: 0, star: 0, treasureSeen: false, bossDone: 0, chests: [], minedMap: {}, maxLevel: 1, flax: 0, hide: 0, rod: 0, knife: 0, quiver: 0, arrowHead: 0, spin: 0, bash: 0, parrow: 0, endure: 0, bashT: 0, spinA0: 0, atkBuf: 0, shards: 0, moonPower: 0, seen: [], spinDmg: 0, spinHits: [], spinTiles: [], stamina: null, tired: false, restT: 0, running: false, runSeen: false, tips: {}, spinCd: 0, bashCd: 0, pwrCd: 0, atkHold: 0, spinCharge: 0, bowHold: 0, spinT: 0, backSeen: false, flaxSeen: false, fish: null, portalLock: false, hasPick: false, shield: 0, bow: 0, arrows: 0, blocking: false, shootCd: 0, shotT: 0, blockFlash: 0, calmT: 0
     };
   }
   function maxHp() { return P.hearts * C.player.hpPerHeart; }
@@ -214,7 +215,7 @@
   function save() {
     try {
       localStorage.setItem(slotKey(slot), JSON.stringify({ diff: settings.diff, savedAt: Date.now(),
-        level: level, hearts: P.hearts, str: P.str, ore: P.ore, meat: P.meat, sword: P.sword, armor: P.armor, pick: P.pick, lamp: P.lamp, moon: P.moon, moonEver: P.moonEver, bolts: P.bolts, armorV: 2, bossDone: P.bossDone, chests: P.chests, minedMap: P.minedMap, maxLevel: P.maxLevel, flax: P.flax, hide: P.hide, rod: P.rod, knife: P.knife, quiver: P.quiver, quiverV: 3, spin: P.spin, bash: P.bash, parrow: P.parrow, endure: P.endure, runSeen: P.runSeen, arrowHead: P.arrowHead, backSeen: P.backSeen, flaxSeen: P.flaxSeen, hasPick: P.hasPick, shield: P.shield, bow: P.bow, arrows: P.arrows, wood: P.wood, stone: P.stone, iron: P.iron, gold: P.gold, star: P.star, treasureSeen: P.treasureSeen, shards: P.shards, moonPower: P.moonPower, seen: P.seen
+        level: level, hearts: P.hearts, str: P.str, ore: P.ore, meat: P.meat, sword: P.sword, armor: P.armor, pick: P.pick, lamp: P.lamp, moon: P.moon, moonEver: P.moonEver, bolts: P.bolts, armorV: 2, bossDone: P.bossDone, chests: P.chests, minedMap: P.minedMap, maxLevel: P.maxLevel, flax: P.flax, hide: P.hide, rod: P.rod, knife: P.knife, quiver: P.quiver, quiverV: 3, spin: P.spin, bash: P.bash, parrow: P.parrow, endure: P.endure, runSeen: P.runSeen, tips: P.tips, arrowHead: P.arrowHead, backSeen: P.backSeen, flaxSeen: P.flaxSeen, hasPick: P.hasPick, shield: P.shield, bow: P.bow, arrows: P.arrows, wood: P.wood, stone: P.stone, iron: P.iron, gold: P.gold, star: P.star, treasureSeen: P.treasureSeen, shards: P.shards, moonPower: P.moonPower, seen: P.seen
       }));
     } catch (e) {}
   }
@@ -670,7 +671,7 @@
   function newGame() { P = newPlayer(); settings.guide = true; applySettings(); if (window.LJUD) LJUD.duck(false); startLevel(1); P.seen.push('intro'); showStory(STORY_INTRO); }   // v3.8: introt
   function continueGame(s) {
     if (s.diff && C.difficulty[s.diff]) { settings.diff = s.diff; applySettings(); }   // svårigheten följer sparplatsen
-    P = newPlayer(); P.hearts = s.hearts; P.str = s.str; P.ore = s.ore; P.meat = s.meat; P.sword = Math.min(s.sword, C.weapon.maxSwordLevel + 1);   /* v3.8: 16 = Månsvärd */ P.armor = s.armor || 0; if (s.armorV !== 2 && P.armor > 0) P.armor = [0, 3, 6, 10, 13, 16][Math.min(5, P.armor)]; /* äldre sparningar: samma skydd i nya skalan */ P.pick = s.pick || 0; P.lamp = s.lamp || 0; P.moon = s.moon || 0; P.moonEver = !!s.moonEver; P.bolts = s.bolts || 0; P.wood = s.wood || 0; P.stone = s.stone || 0; P.bossDone = s.bossDone || 0; P.chests = s.chests || oldChests(s.chestDone || 0); P.minedMap = s.minedMap || {}; if (!s.minedMap && s.mined && s.minedLevel) P.minedMap[s.minedLevel] = s.mined; P.maxLevel = s.maxLevel || s.level; P.flax = s.flax || 0; P.hide = s.hide || 0; P.rod = s.rod || 0; P.knife = s.knife || 0; P.quiver = s.quiverV === 3 ? (s.quiver || 0) : s.quiverV === 2 ? [0, 1, 3, 5][Math.min(3, s.quiver || 0)] : (s.quiver ? 5 : 0);   /* v3.7.2: fem steg (10/20/30 pilar = steg 1/3/5) */ P.spin = s.spin || 0; P.bash = s.bash || 0; P.parrow = s.parrow || 0; P.endure = s.endure || 0; P.runSeen = !!s.runSeen; P.arrowHead = s.arrowHead || 0; P.backSeen = !!s.backSeen; P.flaxSeen = !!s.flaxSeen; P.hasPick = s.hasPick != null ? !!s.hasPick : true; P.shield = s.shield || 0; P.bow = s.bow || 0; P.arrows = s.arrows || 0; P.iron = s.iron || 0; P.gold = s.gold || 0; P.star = s.star || 0; P.treasureSeen = !!s.treasureSeen; P.hp = maxHp();
+    P = newPlayer(); P.hearts = s.hearts; P.str = s.str; P.ore = s.ore; P.meat = s.meat; P.sword = Math.min(s.sword, C.weapon.maxSwordLevel + 1);   /* v3.8: 16 = Månsvärd */ P.armor = s.armor || 0; if (s.armorV !== 2 && P.armor > 0) P.armor = [0, 3, 6, 10, 13, 16][Math.min(5, P.armor)]; /* äldre sparningar: samma skydd i nya skalan */ P.pick = s.pick || 0; P.lamp = s.lamp || 0; P.moon = s.moon || 0; P.moonEver = !!s.moonEver; P.bolts = s.bolts || 0; P.wood = s.wood || 0; P.stone = s.stone || 0; P.bossDone = s.bossDone || 0; P.chests = s.chests || oldChests(s.chestDone || 0); P.minedMap = s.minedMap || {}; if (!s.minedMap && s.mined && s.minedLevel) P.minedMap[s.minedLevel] = s.mined; P.maxLevel = s.maxLevel || s.level; P.flax = s.flax || 0; P.hide = s.hide || 0; P.rod = s.rod || 0; P.knife = s.knife || 0; P.quiver = s.quiverV === 3 ? (s.quiver || 0) : s.quiverV === 2 ? [0, 1, 3, 5][Math.min(3, s.quiver || 0)] : (s.quiver ? 5 : 0);   /* v3.7.2: fem steg (10/20/30 pilar = steg 1/3/5) */ P.spin = s.spin || 0; P.bash = s.bash || 0; P.parrow = s.parrow || 0; P.endure = s.endure || 0; P.runSeen = !!s.runSeen; P.tips = s.tips || {}; ['spin', 'bash', 'parrow'].forEach(function (k) { if (P[k] > 0 && !P.tips[k]) P.tips[k] = 2; });   /* v3.9: krafter man redan har behöver ingen provguide */ P.arrowHead = s.arrowHead || 0; P.backSeen = !!s.backSeen; P.flaxSeen = !!s.flaxSeen; P.hasPick = s.hasPick != null ? !!s.hasPick : true; P.shield = s.shield || 0; P.bow = s.bow || 0; P.arrows = s.arrows || 0; P.iron = s.iron || 0; P.gold = s.gold || 0; P.star = s.star || 0; P.treasureSeen = !!s.treasureSeen; P.hp = maxHp();
     var bossesBeaten = Math.floor((P.maxLevel - 1) / 5) + (P.bossDone === P.maxLevel && P.maxLevel % 5 === 0 ? 1 : 0);   // v3.8: äldre sparningar får skärvor för bossarna de besegrat
     P.shards = s.shards != null ? s.shards : bossesBeaten; P.moonPower = s.moonPower || 0;
     P.seen = s.seen || ['intro'].concat([1, 2, 3, 4].filter(function (w) { return w * 5 + 1 <= P.maxLevel; }).map(function (w) { return 'w' + w; }), P.maxLevel >= 26 ? ['lap1'] : [], P.maxLevel >= 51 ? ['lap2'] : []);
@@ -696,11 +697,22 @@
   // ---------- handlingar ----------
   function tileAt(px, py) { return { x: Math.floor(px / TS), y: Math.floor(py / TS) }; }
 
+  // v3.9: guidning för krafterna. P.tips[k]: 1 = nyss köpt, visa Prova-rutan; 2 = använd. earlyN räknar släpp före hel ring.
+  var earlyN = { spin: 0, parrow: 0 }, tipAt = {}, cdHoldT = 0;
+  function tipOnce(k, t) { if (time - (tipAt[k] == null ? -99 : tipAt[k]) < 25) return; tipAt[k] = time; say(t); }
+  function tipUsed(k, t) { if (P.tips && P.tips[k] === 1) { P.tips[k] = 2; say(t); save(); } }
+  function earlyRelease(k) {
+    if (++earlyN[k] < 2) return; earlyN[k] = 0;
+    tipOnce('early' + k, k === 'spin' ? 'Släppte för tidigt! Håll kvar tills den gula ringen är hel, då snurrar svärdet.' : 'Släppte för tidigt! Håll kvar tills den lila ringen är hel, då blir det en kraftpil.');
+  }
   var chargeSnd = {};                                          // v3.8: uppladdningsljud per kraft (spin, bow)
   function chargeSoundStart(k, rate, secs) { if (chargeSnd[k]) return; var h0 = window.LJUD && LJUD.playFile ? LJUD.playFile('uppladdning', rate, secs) : null; if (h0 && h0.src) chargeSnd[k] = h0; }   // secs: slutar exakt när ringen är full
   function chargeSoundStop(k) { if (chargeSnd[k] && window.LJUD && LJUD.stopFile) LJUD.stopFile(chargeSnd[k], 0.08); chargeSnd[k] = null; }
   function chargeSpin(held, dt) {                              // v3.7: håll in Slå för att ladda snurrslaget, släpp för att snurra
     var S = C.powers.spin;
+    if (P.spin && held && P.spinCd > 0 && !P.blocking && state === 'play') {   // v3.9: håller in medan snurren laddar om
+      cdHoldT += dt; if (cdHoldT > 0.7) { cdHoldT = 0; tipOnce('cd', 'Snurrslaget laddar om. ' + (touchMode ? 'Den gula ringen runt Slå' : 'Den gula ringen nere till vänster') + ' visar när det är redo igen.'); }
+    } else if (!held) cdHoldT = 0;
     if (!P.spin || P.blocking || P.spinCd > 0 || state !== 'play') { P.atkHold = 0; P.spinCharge = 0; chargeSoundStop('spin'); return false; }   // v3.7.3: under omladdningen räknas ingen laddning; håller man kvar börjar ringen om från noll
     if (held) {
       P.atkHold += dt;
@@ -712,7 +724,8 @@
       }
       return false;
     }
-    var fire = P.spinCharge >= 1; P.atkHold = 0; P.spinCharge = 0; chargeSoundStop('spin');
+    var fire = P.spinCharge >= 1, early = !fire && P.atkHold > S.hold + 0.08; P.atkHold = 0; P.spinCharge = 0; chargeSoundStop('spin');
+    if (fire) earlyN.spin = 0; else if (early) earlyRelease('spin');
     if (fire) doSpin();
     return false;
   }
@@ -730,6 +743,7 @@
   }
   function doSpin() {                                          // v3.8: svärdet snurrar runt gubben; varje monster träffas när klingan passerar det (spinSweep)
     var S = C.powers.spin, L = P.spin;
+    tipUsed('spin', 'Snyggt! Snurrslaget träffar alla runt dig. Ringen ' + (touchMode ? 'runt Slå' : 'nere till vänster') + ' fylls igen när det är redo.');
     P.spinCd = S.cooldown[L]; P.spinT = S.time + S.windup; P.spinA0 = Math.atan2(P.fy, P.fx); P.cd = C.player.attackCooldown; sfx('swing'); addTrauma(0.35);
     P.spinDmg = damage() * S.dmgMul[L]; P.spinHits = [];
     var G0 = spinGeo(), tr = Math.ceil((G0.R + 16) / TS), ptx = Math.floor(P.x / TS), pty = Math.floor(G0.cy / TS); P.spinTiles = [];   // rutor som klingan kan nå
@@ -780,6 +794,7 @@
   }
   function shieldBash() {                                      // v3.7: alla monster runt gubben kastas bort och blir yra
     var B = C.powers.bash, L = P.bash, rad = B.radius[L], dmg = damage() * B.dmgMul;
+    tipUsed('bash', 'Snyggt! Sköldknuffen kastar bort monstren och gör dem yra.');
     P.bashCd = B.cooldown[L]; P.blockFlash = 0.35; P.bashT = 0.3; sfx('block'); sfxFile('traff', 'hit', 0.85); addTrauma(0.6); freeze(0.08);
     for (var di = 0; di < 18; di++) { var da = di / 18 * 6.283; fx.push({ k: 'p', x: P.x + Math.cos(da) * 12, y: P.y + 9 + Math.sin(da) * 6, vx: Math.cos(da) * 190, vy: Math.sin(da) * 95 - 25, t: 0.5, life: 0.5, col: biome.i === 3 ? '#ffffff' : '#cdbf9a', s: 2.6 }); }   // damm
     sparks(P.x + P.fx * 14, P.y - 4 + P.fy * 10, '#bfe8ff', 14);
@@ -952,7 +967,7 @@
     }
     if (P.bowHold > 0 && P.pwrCd <= 0 && P.arrows > 0) {        // v3.7.2: kraftpilen laddas, ljus dras in mot bågen
       P.shotT = 0.35; var chg = Math.min(1, P.bowHold / C.powers.arrow.charge); if (P.bowHold > 0.15 && chg < 1) chargeSoundStart('bow', 1.8, C.powers.arrow.charge - P.bowHold);   // v3.8: inte vid korta tryck
-      if (chg >= 1 && !P.bowFull) { P.bowFull = true; fx.push({ k: 'bash', x: P.x, y: P.y + 4, t: 0.3, life: 0.3, R: 30 }); sfx('click'); }   // v3.7.3: redo
+      if (chg >= 1 && !P.bowFull) { P.bowFull = true; fx.push({ k: 'pwr', x: P.x, y: P.y + 4, t: 0.3, life: 0.3, R: 30 }); sfx('click'); }   // v3.7.3: redo
       if (chg < 1) P.bowFull = false;
       if (Math.random() < dt * (10 + 30 * chg)) { var ia = Math.random() * 6.283, ir = 34 + Math.random() * 14; fx.push({ k: 's', x: P.x + Math.cos(ia) * ir, y: P.y - 4 + Math.sin(ia) * ir, vx: -Math.cos(ia) * ir * 2.4, vy: -Math.sin(ia) * ir * 2.4, t: 0.4, life: 0.4, s: 1.6 + chg, col: chg >= 1 ? '#ffffff' : '#9fe0ff' }); }
     }
@@ -986,7 +1001,7 @@
     if (P.tired && P.stamina >= maxSt * 0.35) P.tired = false;
     var runWant = P.moving && (held('run') || (touch.joyId !== null && Math.hypot(touch.jx, touch.jy) > 0.92));
     P.running = runWant && !P.tired && P.stamina > 0 && !P.blocking;
-    if (P.running) { P.stamina -= dt; P.restT = 0; if (P.stamina <= 0) { P.stamina = 0; P.tired = true; } if (Math.random() < dt * 14) sparks(P.x - P.fx * 8, P.y + 11, biome.i === 3 ? '#ffffff' : '#cdbf9a', 1); }
+    if (P.running) { P.stamina -= dt; P.restT = 0; if (P.stamina <= 0) { P.stamina = 0; P.tired = true; if (!P.tips.tired) { P.tips.tired = 1; say('Orken tog slut! Gå en stund så fylls mätaren under gubben igen.' + (P.endure < C.powers.endure.stamina.length - 1 ? ' Kraften Uthållighet i smedjan ger mer ork.' : '')); } }   /* v3.9: tips första gången */ if (Math.random() < dt * 14) sparks(P.x - P.fx * 8, P.y + 11, biome.i === 3 ? '#ffffff' : '#cdbf9a', 1); }
     else { P.restT = (P.restT || 0) + dt; if (P.restT > EN.delay) P.stamina = Math.min(maxSt, P.stamina + EN.regen[P.endure || 0] * dt); }
     if (ax || ay) {
       var l = Math.hypot(ax, ay), sp = Math.min(1, l * 1.4); ax /= l; ay /= l; P.fx = ax; P.fy = ay;
@@ -1073,7 +1088,7 @@
           var l2 = Math.hypot(a.vx, a.vy) || 1, kb = C.monsters.knockback * 0.4 * (m.type === 'boss' ? 0.25 : 1);
           m.hp -= a.dmg; m.hit = 0.12; m.pop = 0; m.kx = a.vx / l2 * kb; m.ky = a.vy / l2 * kb;
           sparks(m.x, m.y, PAL.bolt, 5); floatText(m.x, m.y - m.r - 8, fmt(a.dmg), '#ffffff'); sfxFile('traff', 'hit', 1.2);
-          if (a.power) { sparks(m.x, m.y, '#bfe8ff', 12); fx.push({ k: 'bash', x: m.x, y: m.y, t: 0.25, life: 0.25, R: 26 }); freeze(0.04); addTrauma(0.2); }   // v3.7.2: ljusutbrott vid varje träff
+          if (a.power) { sparks(m.x, m.y, '#ecd2ff', 12); fx.push({ k: 'pwr', x: m.x, y: m.y, t: 0.25, life: 0.25, R: 26 }); freeze(0.04); addTrauma(0.2); }   // v3.7.2: ljusutbrott vid varje träff
           if (a.power && a.pierce > 1) { a.pierce--; a.hits.push(m); continue; }
           return false;
         }
@@ -1356,7 +1371,8 @@
   }
   function releaseBow() {
     if (!(P.bowHold > 0)) return;
-    var full = P.bowHold >= C.powers.arrow.charge && P.pwrCd <= 0; P.bowHold = 0; chargeSoundStop('bow'); shoot(full);
+    var full = P.bowHold >= C.powers.arrow.charge && P.pwrCd <= 0, early = !full && P.pwrCd <= 0 && P.bowHold > 0.25 && P.arrows > 0; P.bowHold = 0; chargeSoundStop('bow'); shoot(full);
+    if (full) earlyN.parrow = 0; else if (early) earlyRelease('parrow');   // v3.9
   }
   function shoot(power) {                                     // pilbåge: först det närmaste framför gubben, annars närmaste monster runt om
     if (state !== 'play' || P.blocking) return;
@@ -1375,6 +1391,7 @@
     var ar = { x: P.x + dx * 12, y: P.y - 4 + dy * 12, vx: dx * B.speed, vy: dy * B.speed, left: B.range[P.bow], dmg: arrowDamage(), head: P.arrowHead };
     if (power) {
       ar.power = true; ar.dmg *= PA.dmgMul[P.parrow]; ar.pierce = PA.pierce[P.parrow]; ar.hits = []; ar.left *= PA.rangeMul; ar.vx *= 1.25; ar.vy *= 1.25; ar.trail = [];
+      tipUsed('parrow', 'Snyggt! Kraftpilen går igenom flera monster. Ringen ' + (touchMode ? 'runt Skjut' : 'nere till vänster') + ' fylls igen när den är redo.');
       P.pwrCd = PA.cooldown[P.parrow]; addTrauma(0.45); freeze(0.05); sfx('charge');   // v3.7.2: blixt vid bågen och rekyl
       fx.push({ k: 'bash', x: P.x + dx * 14, y: P.y - 4 + dy * 14, t: 0.3, life: 0.3, R: 34 });
       sparks(P.x + dx * 16, P.y - 4 + dy * 16, '#bfe8ff', 12);
@@ -2342,8 +2359,8 @@
     g.restore();
   }
   function drawChargeRings() {
-    if (P.spinCharge > 0) chargeRing(P.spinCharge, '255,210,80');
-    if (P.bowHold > 0 && P.pwrCd <= 0 && P.arrows > 0) chargeRing(Math.min(1, P.bowHold / C.powers.arrow.charge), '124,200,255');
+    if (P.spinCharge > 0) chargeRing(P.spinCharge, PWR.spin);
+    if (P.bowHold > 0 && P.pwrCd <= 0 && P.arrows > 0) chargeRing(Math.min(1, P.bowHold / C.powers.arrow.charge), PWR.parrow);
   }
   function drawPowers() {                                     // v3.7: laddningsringar och snurrslagets svep
     var k;
@@ -2386,8 +2403,8 @@
       if (a.power) {                                             // v3.7.2: lysande svans och större pil
         g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
         var tr = a.trail || [];
-        for (var ti = 1; ti < tr.length; ti++) { var tk = ti / tr.length; g.strokeStyle = 'rgba(140,210,255,' + 0.6 * tk + ')'; g.lineWidth = 2 + 7 * tk; g.beginPath(); g.moveTo(tr[ti - 1].x, tr[ti - 1].y); g.lineTo(tr[ti].x, tr[ti].y); g.stroke(); }
-        glow(a.x - ux * 4, a.y - uy * 4, 24, '124,200,255', 0.7); glow(a.x, a.y, 10, '255,255,255', 0.6);
+        for (var ti = 1; ti < tr.length; ti++) { var tk = ti / tr.length; g.strokeStyle = 'rgba(' + PWR.parrow + ',' + 0.6 * tk + ')'; g.lineWidth = 2 + 7 * tk; g.beginPath(); g.moveTo(tr[ti - 1].x, tr[ti - 1].y); g.lineTo(tr[ti].x, tr[ti].y); g.stroke(); }
+        glow(a.x - ux * 4, a.y - uy * 4, 24, PWR.parrow, 0.7); glow(a.x, a.y, 10, '255,255,255', 0.6);
         g.restore(); g.save(); g.translate(a.x, a.y); g.scale(1.5, 1.5); g.translate(-a.x, -a.y);
       }
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x - ux * 12, a.y - uy * 12); g.lineTo(a.x, a.y); g.stroke();
@@ -2621,9 +2638,9 @@
         var wk = 1 - f.t / f.life;
         g.strokeStyle = 'rgba(255,170,80,' + (1 - wk) * 0.9 + ')'; g.lineWidth = 8 * (1 - wk) + 2;
         g.beginPath(); g.arc(f.x, f.y, f.R * wk, 0, 7); g.stroke();
-      } else if (f.k === 'bash') {                         // v3.7: sköldknuffens våg
+      } else if (f.k === 'bash' || f.k === 'pwr') {        // v3.7: sköldknuffens våg (v3.9: kraftpilens träff i lila)
         var bk = 1 - f.t / f.life;
-        g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(160,215,255,' + (1 - bk) * 0.9 + ')'; g.lineWidth = 7 * (1 - bk) + 2;
+        g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(' + (f.k === 'pwr' ? PWR.parrow : PWR.bash) + ',' + (1 - bk) * 0.9 + ')'; g.lineWidth = 7 * (1 - bk) + 2;
         g.beginPath(); g.arc(f.x, f.y, 14 + easeOutCubic(bk) * f.R, 0, 7); g.stroke(); g.restore();
       } else if (f.k === 'r') {                            // ljusring vid power-up
         var rk = 1 - f.t / f.life;
@@ -2959,7 +2976,7 @@
     stick(0, 0, 0.8, -0.6, 0, { sword: true, len: 26, col: '#ffe14d', glow: 'rgba(255,225,77,0.3)' }, time * 3, false);
     g.restore();
     chalkTitle('Malm & Monster', cx, 194, 56);
-    g.font = 'bold 15px ' + TXT; g.fillStyle = PAL.bolt; g.fillText('Mines & Monsters, version 3.8.1', cx, 232);
+    g.font = 'bold 15px ' + TXT; g.fillStyle = PAL.bolt; g.fillText('Mines & Monsters, version 3.9', cx, 232);
     for (i = 0; i < SLOT_N; i++) {                              // tre sparplatser
       var c = cardRect(i), s = slots[i], del = confirmDel.i === i && time < confirmDel.until, pick = newPick === i;
       tag(c.x, c.y, c.w, c.h);
@@ -3018,14 +3035,14 @@
     if (biome.canopy) g.drawImage(canCv, 0, 0, WW, WH);          // djungelns lövtak
     var lapT = lapOf(level);                                     // varv 2 kväll, varv 3+ natt
     if (lapT > 0) { g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = lapT === 1 ? 0.5 : 0.75; g.fillStyle = lapT === 1 ? '#ffb07a' : '#6a78c0'; g.fillRect(0, 0, WW, WH); g.restore(); }
-    var gd = guideNow();
+    var gd = guideNow() || powerGuide();                         // v3.9: Prova-rutan för en ny kraft
     drawLighting(); drawCaveEyes(); drawTexts(); drawGuideArrow(gd); drawMoonriseWorld();
     g.restore();
     drawVignette();
     if (stormT > 0) { g.fillStyle = FXC.flash !== false ? 'rgba(255,250,220,' + stormT * 1.1 + ')' : 'rgba(255,225,77,' + stormT * 0.3 + ')'; g.fillRect(0, 0, LW, LH); }
     if (state !== 'title') {
       drawHud(); if (PHONE && ZW > 1.01 && state === 'play') drawMinimap();
-      drawGuideText(gd); drawTouch(); if (bossIntro > 0 && state === 'play') drawBossIntro();
+      drawGuideText(gd); drawTouch(); drawPowerBadges(); if (bossIntro > 0 && state === 'play') drawBossIntro();
     }
     if (fade > 0) { g.fillStyle = 'rgba(0,0,0,' + fade + ')'; g.fillRect(0, 0, LW, LH); }
     if (state === 'paused') inBox960(overlayPause);
@@ -3525,14 +3542,14 @@
     keys = {}; mouse.down = false; touch.joyId = touch.atkId = touch.eId = null;
     sfx('click'); if (window.LJUD) LJUD.duck(true);
   }
-  function closeForge() { if (state !== 'forge') return; state = 'play'; if (window.LJUD) LJUD.duck(false); if (powerReminder) { say(powerReminder); powerReminder = ''; } }
+  function closeForge() { if (state !== 'forge') return; state = 'play'; if (window.LJUD) LJUD.duck(false); if (powerReminder && !powerGuide()) say(powerReminder); powerReminder = ''; }   // v3.9: Prova-rutan ersätter påminnelsen
   function switchTab(t) { if (forgeTab === t) return; forgeTab = t; forgeSel = 0; sfx('click'); }
   var howToT = 0, powerReminder = '';                            // v3.7.2: Så gör du-rutan lyser efter köp; påminnelse när smedjan stängs
   function howTo(k) {                                            // hur man använder en kraft, tre rader
     var T = touchMode;
     if (k === 'spin') return [T ? 'Håll fingret på högra sidan av skärmen.' : 'Håll in ' + KN('attack') + '.', 'En gul ring växer runt gubben. Släpp när den är hel:', 'svärdet snurrar runt dig och träffar alla nära. Ett kort tryck slår som vanligt.'];
     if (k === 'bash') return ['Tryck snabbt på ' + (T ? 'Sköld-knappen' : KN('shield')) + ' och släpp direkt.', 'Alla monster nära dig knuffas bort och blir yra en stund.', 'Håller du in ' + (T ? 'Sköld' : KN('shield')) + ' skyddar skölden dig som förut.' + (T ? ' Blå ring på knappen = redo.' : '')];
-    if (k === 'parrow') return ['Håll in ' + (T ? 'Skjut-knappen' : KN('bow')) + '. En blå ring växer runt gubben.', 'Släpp när ringen är hel: en kraftpil som går igenom flera monster.', 'Ett kort tryck skjuter en vanlig pil.'];
+    if (k === 'parrow') return ['Håll in ' + (T ? 'Skjut-knappen' : KN('bow')) + '. En lila ring växer runt gubben.', 'Släpp när ringen är hel: en kraftpil som går igenom flera monster.', 'Ett kort tryck skjuter en vanlig pil.'];
     if (k === 'endure') return ['Spring: ' + (T ? 'dra styrspaken ända ut.' : 'håll in ' + KN('run') + ' medan du går.'), 'Mätaren under gubben visar hur länge du orkar.', 'Tom mätare: gubben är trött en liten stund. Mer Uthållighet = längre spring.'];
     return null;
   }
@@ -3560,8 +3577,9 @@
     else if (r.k === 'endure') { P.endure++; P.stamina = C.powers.endure.stamina[P.endure]; say('Uthållighet nivå ' + P.endure + '! Nu orkar du springa ' + fmt(P.stamina) + ' sekunder.'); }
     else if (r.k === 'spin') { P.spin++; say(P.spin === 1 ? 'Snurrslag! ' + (touchMode ? 'Håll fingret på högra sidan tills ringen är full och släpp.' : 'Håll in ' + KN('attack') + ' tills ringen är full och släpp.') : 'Snurrslaget är nu nivå ' + P.spin + '.'); }
     else if (r.k === 'bash') { P.bash++; say(P.bash === 1 ? 'Sköldknuff! Tryck snabbt på ' + (touchMode ? 'Sköld' : KN('shield')) + ' och släpp direkt.' : 'Sköldknuffen är nu nivå ' + P.bash + '.'); }
-    else if (r.k === 'parrow') { P.parrow++; say(P.parrow === 1 ? 'Kraftpil! Håll in ' + (touchMode ? 'Skjut' : KN('bow')) + ' tills den blå ringen är full och släpp.' : 'Kraftpilen är nu nivå ' + P.parrow + '.'); }
+    else if (r.k === 'parrow') { P.parrow++; say(P.parrow === 1 ? 'Kraftpil! Håll in ' + (touchMode ? 'Skjut' : KN('bow')) + ' tills den lila ringen är full och släpp.' : 'Kraftpilen är nu nivå ' + P.parrow + '.'); }
     else { P.quiver++; say(QUIVER_NAME[P.quiver - 1] + '! Nu kan du bära ' + maxArrows() + ' pilar.'); }
+    if ((r.k === 'spin' || r.k === 'bash' || r.k === 'parrow') && P[r.k] === 1 && !P.tips[r.k]) P.tips[r.k] = 1;   // v3.9: Prova-rutan visas när smedjan stängs
     if (howTo(r.k)) { howToT = 3; powerReminder = { spin: 'Snurrslag: håll in och släpp när ringen är hel.', bash: 'Sköldknuff: tryck snabbt på Sköld.', parrow: 'Kraftpil: håll in Skjut och släpp när ringen är hel.', endure: 'Spring: ' + (touchMode ? 'dra styrspaken ända ut.' : 'håll in ' + KN('run') + '.') }[r.k]; }
     if (r.tab === 2) sfxFile('kraft', 'craft'); else sfx('craft'); powerUp(); save();   // v3.8: krafter har eget ljud
   }
@@ -3669,12 +3687,21 @@
     g.strokeStyle = 'rgba(10,20,10,0.85)'; g.lineWidth = 4; g.stroke(); g.fillStyle = PAL.bolt; g.fill();
     g.restore();
   }
+  function powerGuide() {                                       // v3.9: Prova den nya kraften, tills man har använt den en gång
+    if (state !== 'play' || !P.tips || guideNow()) return null;   // settings.guide stängs av efter nivå 1, så Prova-rutan hänger inte på den
+    var T = touchMode;
+    if (P.tips.spin === 1 && P.spin) return { keep: true, power: 'spin', t: P.spinCd > 0 ? 'Snurrslaget laddar om. Vänta tills den gula ringen ' + (T ? 'runt Slå' : 'nere till vänster') + ' är hel.' : 'Prova snurrslaget: ' + (T ? 'håll fingret på högra sidan' : 'håll in ' + KN('attack')) + ' tills den gula ringen är hel, släpp sedan.' };
+    if (P.tips.bash === 1 && P.bash && P.shield) return { keep: true, power: 'bash', t: 'Prova sköldknuffen: tryck snabbt på ' + (T ? 'Sköld' : KN('shield')) + ' och släpp direkt.' };
+    if (P.tips.parrow === 1 && P.parrow && P.bow && P.arrows > 0) return { keep: true, power: 'parrow', t: 'Prova kraftpilen: håll in ' + (T ? 'Skjut' : KN('bow')) + ' tills den lila ringen är hel, släpp sedan.' };
+    return null;
+  }
   var guideLast = '', guideShowT = 0;
   function drawGuideText(gd) {                                   // nere i mitten; visas en stund när instruktionen ändras, pilen finns kvar
     if (!gd) return;
     if (gd.t !== guideLast) { guideLast = gd.t; guideShowT = 5; }
+    if (gd.keep && guideShowT < 1) guideShowT = 1;                // v3.9: Prova-rutan står kvar tills kraften är använd
     if (guideShowT <= 0) return;
-    var fs = 16, maxW = touchMode ? LW - 440 : LW - 120, cx = touchMode ? LW / 2 - 45 : LW / 2;
+    var fs = 16, maxW = touchMode ? LW - 440 : LW - 2 * (badgeW() + 30), cx = touchMode ? LW / 2 - 45 : LW / 2;   // v3.9: plats för kraftringarna nere till vänster
     g.save(); g.globalAlpha = Math.min(1, guideShowT / 0.6); g.textBaseline = 'middle';
     g.font = 'bold ' + fs + 'px ' + TXT; var w = g.measureText(gd.t).width + 30;
     if (w > maxW) { fs = Math.max(11, Math.floor(fs * maxW / w)); g.font = 'bold ' + fs + 'px ' + TXT; w = g.measureText(gd.t).width + 30; }
@@ -3682,6 +3709,61 @@
     tag(x, y, w, 32); rr(g, x, y, w, 32, 9); g.strokeStyle = PAL.bolt; g.lineWidth = 2; g.stroke();
     g.textAlign = 'center'; g.fillStyle = PAL.chalk; g.fillText(gd.t, cx, y + 17); g.textAlign = 'left';
     g.restore();
+  }
+  var ringPrev = {}, ringFlash = {};
+  function readyRing(x, y, r, cdk, rgb, hi, key) {             // v3.9: ring som fylls medan kraften laddar om, blinkar till när den blir redo
+    var k = clamp(cdk || 0, 0, 1), ready = k <= 0, st = -Math.PI / 2;
+    function ring(rad, a0, a1, col, lw) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(x, y, rad, a0, a1); g.stroke(); }
+    function c(al) { return 'rgba(' + rgb + ',' + al + ')'; }
+    if (ready && ringPrev[key] > 0) ringFlash[key] = time;       // just blev den redo
+    ringPrev[key] = k;
+    g.save(); g.lineCap = 'round';
+    ring(r, 0, 7, 'rgba(8,16,8,0.7)', 7);                         // mörkt spår
+    ring(r, 0, 7, c(0.2), 1);
+    g.globalCompositeOperation = 'lighter';
+    if (ready) {                                                  // redo: hel ring som andas lugnt
+      var br = 0.5 + 0.5 * Math.sin(time * 2.6);
+      ring(r, 0, 7, c(0.16 + 0.14 * br), 10);
+      ring(r, 0, 7, c(0.85 + 0.15 * br), 3.5);
+    } else {                                                      // laddar: matt båge med en ljus prick som visar var den är
+      var end = st + (1 - k) * 6.283;
+      ring(r, st, end, c(0.14), 8);
+      ring(r, st, end, c(0.55), 3.5);
+      g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(x + Math.cos(end) * r, y + Math.sin(end) * r, 2.3, 0, 7); g.fill();
+    }
+    var ft = ringFlash[key] != null ? time - ringFlash[key] : 9;
+    if (ft >= 0 && ft < 0.55) { var fk = ft / 0.55;               // en våg ut från ringen när kraften blir redo
+      ring(r, 0, 7, 'rgba(255,255,255,' + (1 - fk) * 0.75 + ')', 3);
+      ring(r + easeOutCubic(fk) * 16, 0, 7, c((1 - fk) * 0.9), 4 * (1 - fk) + 1); }
+    g.globalCompositeOperation = 'source-over';
+    if (hi) {                                                     // Prova-rutan pekar hit: vit streckad ring som snurrar
+      g.setLineDash([7, 6]); g.lineDashOffset = -time * 18;
+      ring(r + 9, 0, 7, 'rgba(250,250,242,' + (0.7 + 0.3 * Math.sin(time * 4)) + ')', 2.5);
+      g.setLineDash([]);
+    }
+    g.restore();
+  }
+  function powerBadges() {                                       // v3.9: krafterna som har omladdning, för datorn och handkontrollen
+    var L = [];
+    if (P.spin > 0) L.push({ k: 'spin', act: 'attack', icon: iconSwordBig, cd: P.spinCd / C.powers.spin.cooldown[P.spin], rgb: PWR.spin });
+    if (P.shield > 0 && P.bash > 0) L.push({ k: 'bash', act: 'shield', icon: iconShieldRound, cd: P.bashCd / C.powers.bash.cooldown[P.bash], rgb: PWR.bash });
+    if (P.bow > 0 && P.parrow > 0) L.push({ k: 'parrow', act: 'bow', icon: iconBow, cd: P.pwrCd / C.powers.arrow.cooldown[P.parrow], rgb: PWR.parrow });
+    return L;
+  }
+  function badgeW() { return touchMode ? 0 : powerBadges().length * 56; }
+  function drawPowerBadges() {                                   // v3.9: nere till vänster: ikon, ring som visar när kraften är redo, tangenten
+    if (touchMode || state !== 'play') return;
+    var L = powerBadges(), pg = powerGuide(), r = 21;
+    L.forEach(function (b, i) {
+      var x = 38 + i * 56, y = LH - 38, ready = b.cd <= 0;
+      g.save(); g.fillStyle = 'rgba(14,30,16,0.95)'; g.beginPath(); g.arc(x, y, r + 6, 0, 7); g.fill(); g.restore();   // tät botten så stenar och gräs inte syns igenom
+      g.save(); g.globalAlpha = ready ? 1 : 0.4; g.translate(x, y - 2); g.scale(0.62, 0.62); b.icon(); g.restore();
+      readyRing(x, y, r + 3, b.cd, b.rgb, pg && pg.power === b.k, b.k);
+      var ks = KS(b.act);
+      if (ks) { g.save(); g.font = 'bold 11px ' + TXT; g.textAlign = 'center'; g.textBaseline = 'middle'; var kw = Math.max(16, g.measureText(ks).width + 8);
+        rr(g, x + 9 - kw / 2 + 6, y + 8, kw, 15, 4); g.fillStyle = 'rgba(16,36,18,0.95)'; g.fill(); g.strokeStyle = 'rgba(250,250,242,0.7)'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = PAL.chalk; g.fillText(ks, x + 15, y + 16); g.restore(); }
+    });
   }
   function drawTouch() {
     if (!touchMode || state !== 'play') return;
@@ -3698,15 +3780,14 @@
       g.fillText('dra för att gå', 110, LH - 110); g.textAlign = 'left';
     }
     var nearSmelt = smeltPos && Math.hypot(smeltPos.x - P.x, smeltPos.y - P.y) < TS * 2;
+    var pg = powerGuide();
     touchButton(BTN_ATK, touch.atkId !== null, iconSwordBig, 'Slå');
+    if (P.spin > 0) readyRing(BTN_ATK.x, BTN_ATK.y, BTN_ATK.r + 5, P.spinCd / C.powers.spin.cooldown[P.spin], PWR.spin, pg && pg.power === 'spin', 'spin');   // v3.9: gul ring = snurrslaget är redo
     touchButton(BTN_BOLT, touch.boltId != null, iconBolt, 'Blixt', P.bolts === 0, P.bolts || null);
     if (P.shield > 0) touchButton(BTN_SHIELD, touch.shieldId != null, iconShieldRound, 'Sköld');
-    if (P.shield > 0 && P.bash > 0) {                          // v3.7.2: blå ring = knuffen är redo, annars laddar den
-      var bcd = Math.max(0, P.bashCd) / C.powers.bash.cooldown[P.bash]; g.lineCap = 'round'; g.lineWidth = 4;
-      g.strokeStyle = bcd > 0 ? 'rgba(160,215,255,0.55)' : 'rgba(160,215,255,' + (0.55 + 0.4 * Math.sin(time * 5)) + ')';
-      g.beginPath(); g.arc(BTN_SHIELD.x, BTN_SHIELD.y, BTN_SHIELD.r + 5, -1.571, -1.571 + (1 - bcd) * 6.283); g.stroke();
-    }
+    if (P.shield > 0 && P.bash > 0) readyRing(BTN_SHIELD.x, BTN_SHIELD.y, BTN_SHIELD.r + 5, P.bashCd / C.powers.bash.cooldown[P.bash], PWR.bash, pg && pg.power === 'bash', 'bash');   // v3.7.2: blå ring = knuffen är redo
     if (P.bow > 0) touchButton(BTN_BOW, touch.bowId != null, iconBow, 'Skjut', P.arrows === 0, P.arrows || null);
+    if (P.bow > 0 && P.parrow > 0) readyRing(BTN_BOW.x, BTN_BOW.y, BTN_BOW.r + 5, P.pwrCd / C.powers.arrow.cooldown[P.parrow], PWR.parrow, pg && pg.power === 'parrow', 'parrow');   // v3.9: lila ring = kraftpilen är redo
     var em = eMode();
     if (em === 'forge' || nearSmelt) touchButton(BTN_E, touch.eId !== null, iconHammer, 'Smid', false);
     else if (em === 'skin') touchButton(BTN_E, touch.eId !== null, iconKnife, 'Flå', !P.knife);
@@ -3933,6 +4014,6 @@
     get items() { return items; }, get map() { return map; }, build: function (n) { buildLevel(n, 0); }, get puzzle() { return puzzle; }, get oreT() { return oreT; },
     get shots() { return shots; }, get biome() { return biome.name; }, buy: function (i) { buy(i); }, forge: function () { openForge(); },
     step: function (sec) { for (var t = 0; t < sec; t += 0.02) { pollPads(0.02); realUpdate(0.02); if (hitStop > 0) hitStop -= 0.02; else update(0.02); } },   // test: spola fram
-    get bossIntro() { return bossIntro; }, get slots() { return slots; }, get slot() { return slot; }, playSlot: function (i, story) { playSlot(i); if (!story && state === 'story') endStory(); }, storyNext: function (skip) { storyT = 9; storyNext(skip); }, dmg: function () { return damage(); }, musicWanted: function () { return musicWanted(); }, get hudRows() { return hudStatRows; }, get hudGap() { return hudGap; }, get hudFit() { return hudFit; }, light: function () { return lightR(); }, get story() { return { i: storyI, n: storyCards.length, moonT: moonT, moonDelay: moonDelay }; }, endMoonrise: function () { moonT = 99; endMoonrise(); }, bossDefeated: function (m) { bossDefeated(m); }, titleHit: function (x, y, t) { titleHit({ x: x, y: y }, t); }, toTitle: function () { askNew(); }, get prey() { return prey; }, get pond() { return pond; }, useE: function () { useE(); }, tab: function (t) { forgeTab = t; }, get backPos() { return backPos; }, get arrows() { return arrows; }, shoot: function () { shoot(); }, hurt: function (d, x, y) { return hurtPlayer(d, x, y); },
+    get bossIntro() { return bossIntro; }, get slots() { return slots; }, get slot() { return slot; }, playSlot: function (i, story) { playSlot(i); if (!story && state === 'story') endStory(); }, storyNext: function (skip) { storyT = 9; storyNext(skip); }, dmg: function () { return damage(); }, musicWanted: function () { return musicWanted(); }, get hudRows() { return hudStatRows; }, get hudGap() { return hudGap; }, get hudFit() { return hudFit; }, get msg() { return msgT > 0 ? msg : ''; }, powerGuide: function () { return powerGuide(); }, badges: function () { return touchMode ? 0 : powerBadges().length; }, light: function () { return lightR(); }, get story() { return { i: storyI, n: storyCards.length, moonT: moonT, moonDelay: moonDelay }; }, endMoonrise: function () { moonT = 99; endMoonrise(); }, bossDefeated: function (m) { bossDefeated(m); }, titleHit: function (x, y, t) { titleHit({ x: x, y: y }, t); }, toTitle: function () { askNew(); }, get prey() { return prey; }, get pond() { return pond; }, useE: function () { useE(); }, tab: function (t) { forgeTab = t; }, get backPos() { return backPos; }, get arrows() { return arrows; }, shoot: function () { shoot(); }, hurt: function (d, x, y) { return hurtPlayer(d, x, y); },
     get fx() { return { trauma: trauma, hitStop: hitStop, texts: texts.length, particles: fx.length }; } };
 })();
