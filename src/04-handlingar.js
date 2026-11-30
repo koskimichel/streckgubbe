@@ -128,6 +128,7 @@
     fx.push({ k: 'bash', x: P.x, y: P.y, t: 0.45, life: 0.45, R: rad * 1.25 });
     fx.push({ k: 'bash', x: P.x, y: P.y, t: 0.3, life: 0.3, R: rad * 0.7 });
   }
+  function stagger(m, t) { if (!(m.stagT > t)) m.stagT = t; m.cd = Math.max(m.cd, t + 0.12); }   // v3.10: monstret vacklar bakåt och kan inte slå en stund
   function attack() {
     if (P.blocking && P.bash > 0 && P.bashCd <= 0 && state === 'play') { shieldBash(); return; }   // slag med skölden uppe = knuff
     if (P.cd > 0 && state === 'play' && !P.blocking) { P.atkBuf = 0.2; return; }   // v3.7.3: kommer ihåg trycket en kort stund
@@ -141,8 +142,9 @@
       var dot = d > 0 ? (dx * P.fx + dy * P.fy) / d : 1;
       if (dot < 0.2 && d > m.r + 14) return;      // bara framför spelaren (generös båge)
       m.hp -= dmg; m.hit = 0.12; m.pop = 0; hitAny = true;
-      var kb = C.monsters.knockback * (m.type === 'boss' ? 0.25 : 1);
+      var boss = m.type === 'boss', heavy = m.type === 'brute' || m.elite, Mc = C.monsters, kb = boss ? Mc.knockback * 0.25 : Mc.hitPush * (heavy ? Mc.heavy : 1);   // v3.10: riktig knuff
       if (d > 0) { m.kx = dx / d * kb; m.ky = dy / d * kb; }
+      if (!boss) stagger(m, Mc.stagger * (heavy ? Mc.heavy : 1));
       sparks(m.x, m.y, PAL.bolt, 6);
       floatText(m.x, m.y - m.r - 8, fmt(dmg), '#ffffff');
     });

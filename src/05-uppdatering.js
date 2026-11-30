@@ -67,6 +67,8 @@
     if (P.atkBuf > 0) { P.atkBuf -= dt; if (P.cd <= 0) { P.atkBuf = 0; attack(); } }   // tryck strax före att förra slaget är klart kommer ihåg
 
     // monster
+    var kDecay = Math.pow(0.85, dt * 60);
+    assignAttackers();
     mons.forEach(function (m) {
       m.hit -= dt; m.cd -= dt; m.pop += dt;
       var d = dist(m, P) || 0.01, inCave = isCave[clamp(Math.floor(m.y / TS), 0, H - 1)][clamp(Math.floor(m.x / TS), 0, W - 1)];
@@ -76,9 +78,19 @@
       }
       if (m.type === 'boss') { updateBoss(m, dt, d); return; }
       var range = inCave ? C.monsters.caveAggroRange : C.monsters.aggroRange;
-      if (m.type === 'spider' && !(m.stunT > 0) && spiderAI(m, dt, d)) return;
-      var vx = m.kx, vy = m.ky; m.kx *= 0.85; m.ky *= 0.85;
+      if (m.type === 'spider' && !(m.stunT > 0) && !(m.stagT > 0) && spiderAI(m, dt, d)) return;
+      var vx = m.kx, vy = m.ky; m.kx *= kDecay; m.ky *= kDecay;   /* v3.10: lika långt oavsett bildfrekvens */
       if (m.stunT > 0) { m.stunT -= dt; move(m, vx * dt, vy * dt); return; }   // v3.6: yr efter sköldstuds, glider bakåt och anfaller inte
+      if (m.stagT > 0) { m.stagT -= dt; move(m, vx * dt, vy * dt); return; }   // v3.10: vacklar efter ett vanligt slag
+      if (!m.tok && d < range && d > m.r + P.r + 4) {             // v3.10: väntar på sin tur i en ring runt gubben
+        var ringR = 92 + (m.ph % 1) * 34, sp = m.speed, rx = (P.x - m.x) / d, ry = (P.y - m.y) / d, side = m.ph > 3 ? 1 : -1;
+        if (d > ringR + 10) { vx += rx * sp * 0.85; vy += ry * sp * 0.85; }
+        else if (d < ringR - 10) { vx -= rx * sp * 0.5; vy -= ry * sp * 0.5; }
+        vx += -ry * side * sp * 0.3; vy += rx * side * sp * 0.3;
+        if (m.type === 'ghost') { m.x = clamp(m.x + vx * dt, TS * 1.5, WW - TS * 1.5); m.y = clamp(m.y + vy * dt, TS * 1.5, WH - TS * 1.5); } else move(m, vx * dt, vy * dt);
+        if (d < m.r + P.r + 6 && m.cd <= 0 && P.inv <= 0) { m.cd = C.monsters.attackCooldown; hurtPlayer(m.dmg, m.x, m.y, m); }   // går man in i den slår den ändå
+        return;
+      }
       if (d < range && d > m.r + P.r + 4) {                        // v3.8: stannar vid gubbens kant, där det fortfarande når att slå
         var s = m.speed * (m.type === 'bat' ? 1 + 0.3 * Math.sin(time * 6 + m.ph) : 1);
         vx += (P.x - m.x) / d * s; vy += (P.y - m.y) / d * s;
@@ -103,6 +115,9 @@
         else if (P.fish.t <= 0) { P.fish = null; say('Fisken slapp. Försök igen!'); } }
     }
     updatePrey(dt);
+    if (!P.redSeen && lapOf(level) > 0 && state === 'play') {    // v3.10: grabbens idé, kvällsljuset gör stjärnmalmen röd
+      P.redSeen = true; say(P.pick >= 4 ? 'Månens kvällsljus har gjort en del stjärnmalm röd!' : 'Månens kvällsljus har gjort en del stjärnmalm röd! Smid en stjärnhacka för att bryta den.'); save();
+    }
     if (!P.flaxSeen && level <= 3) {                            // första gången: berätta vad de blå blommorna är
       var ftx = Math.floor(P.x / TS), fty = Math.floor(P.y / TS);
       for (var fy = -2; fy <= 2 && !P.flaxSeen; fy++) for (var fxx = -2; fxx <= 2; fxx++) if (map[fty + fy] && map[fty + fy][ftx + fxx] === FLAX) { P.flaxSeen = true; say('De blå blommorna är lin! Slå på dem för att plocka. Lin blir fiskelina och koger.'); break; }
@@ -128,8 +143,8 @@
         var m = mons[ai]; if (m.hidden || m.hp <= 0) continue;
         if (Math.hypot(m.x - a.x, m.y - a.y) < m.r + (a.power ? 8 : 4)) {
           if (a.hits && a.hits.indexOf(m) >= 0) continue;        // kraftpilen träffar varje monster en gång
-          var l2 = Math.hypot(a.vx, a.vy) || 1, kb = C.monsters.knockback * 0.4 * (m.type === 'boss' ? 0.25 : 1);
-          m.hp -= a.dmg; m.hit = 0.12; m.pop = 0; m.kx = a.vx / l2 * kb; m.ky = a.vy / l2 * kb;
+          var Mc = C.monsters, boss = m.type === 'boss', heavy = m.type === 'brute' || m.elite, l2 = Math.hypot(a.vx, a.vy) || 1, kb = boss ? Mc.knockback * 0.1 : Mc.hitPush * Mc.arrowPush * (heavy ? Mc.heavy : 1);   // v3.10: pilar knuffar lite
+          m.hp -= a.dmg; m.hit = 0.12; m.pop = 0; m.kx = a.vx / l2 * kb; m.ky = a.vy / l2 * kb; if (!boss) stagger(m, Mc.stagger * 0.5);
           sparks(m.x, m.y, PAL.bolt, 5); floatText(m.x, m.y - m.r - 8, fmt(a.dmg), '#ffffff'); sfxFile('traff', 'hit', 1.2);
           if (a.power) { sparks(m.x, m.y, '#ecd2ff', 12); fx.push({ k: 'pwr', x: m.x, y: m.y, t: 0.25, life: 0.25, R: 26 }); freeze(0.04); addTrauma(0.2); }   // v3.7.2: ljusutbrott vid varje träff
           if (a.power && a.pierce > 1) { a.pierce--; a.hits.push(m); continue; }
@@ -326,12 +341,23 @@
         var k = i % 2 ? 'bat' : 'slime', md = C.monsters[k], a = i * 2.1 + 0.5;
         var x = m.x + Math.cos(a) * 44, y = m.y + Math.sin(a) * 44;
         if (blockedAt(x, y, md.radius)) { x = m.x; y = m.y; }
-        var hp = (md.hpBase + md.hpPerLevel * level * 0.6) * Df.mHp;
-        mons.push({ type: k, x: x, y: y, r: md.radius, hp: hp, maxHp: hp, dmg: (md.dmgBase + md.dmgPerLevel * level * 0.6) * Df.mDmg,
+        var hp = (md.hpBase + md.hpPerLevel * growN(level) * 0.6) * Df.mHp;
+        mons.push({ type: k, x: x, y: y, r: md.radius, hp: hp, maxHp: hp, dmg: (md.dmgBase + md.dmgPerLevel * growN(level) * 0.6) * Df.mDmg,
           speed: Math.min(md.maxSpeed, md.speed + md.speedPerLevel * level), cd: 0.5, kx: 0, ky: 0, hit: 0, pop: 0, ph: Math.random() * 6 });
         quota++; sparks(x, y, '#c9bfff', 12);
       }
     }
+  }
+  function assignAttackers() {                                  // v3.10: högst DF().attackers monster anfaller samtidigt, de andra väntar i en ring
+    var N = DF().attackers || 6, L = [];
+    mons.forEach(function (m) {
+      m.tok = true; if (m.type === 'boss' || m.type === 'spider' || m.hidden) return;
+      var d = dist(m, P), inCave = isCave[clamp(Math.floor(m.y / TS), 0, H - 1)][clamp(Math.floor(m.x / TS), 0, W - 1)];
+      if (d < (inCave ? C.monsters.caveAggroRange : C.monsters.aggroRange)) L.push({ m: m, k: d - (m.hadTok ? 30 : 0) });
+    });
+    if (L.length <= N) { L.forEach(function (o) { o.m.hadTok = true; }); return; }
+    L.sort(function (a, b) { return a.k - b.k; });
+    L.forEach(function (o, i) { o.m.tok = i < N; o.m.hadTok = o.m.tok; });
   }
   function separateMonsters() {                                 // v3.8: monstren går inte in i gubben eller i varandra, så att man ser dem
     function nudge(m, dx, dy) { if (m.type === 'ghost') { m.x += dx; m.y += dy; } else move(m, dx, dy); }
@@ -367,7 +393,7 @@
     say(P.shards === 2 * C.moonPower.perLap ? 'Tio skärvor. Månen är nästan hel, men något väntar längre fram.' : 'Väktaren föll! Du fick en månskärva (' + lapN + ' av ' + C.moonPower.perLap + ').');
     if (P.shards >= C.moonPower.perLap && !P.moonPower) moonDelay = C.moonPower.delay;   // fem skärvor: Månkraften strax
     function drop(t, x, y) { if (blockedAt(x, y, 4)) { x = m.x; y = m.y; } items.push({ t: t, x: x, y: y }); }
-    for (var i = 0; i < C.boss.rewardOre; i++) { var a = i / C.boss.rewardOre * 6.283; drop('ore', m.x + Math.cos(a) * 26, m.y + Math.sin(a) * 26); items[items.length - 1].k = Math.min(3, Math.floor((level - 1) / 5) % 5 + (i % 2) + lapOf(level)); }
+    for (var i = 0; i < C.boss.rewardOre; i++) { var a = i / C.boss.rewardOre * 6.283; drop('ore', m.x + Math.cos(a) * 26, m.y + Math.sin(a) * 26); items[items.length - 1].k = lapOf(level) > 0 ? 3 + (i % 2) : Math.min(3, Math.floor((level - 1) / 5) % 5 + (i % 2)); }   // v3.10: kvällens bossar ger stjärnmalm och röd stjärnmalm
     drop('heart', m.x - 10, m.y); drop('crystal', m.x + 10, m.y); drop('moon', m.x, m.y + 14);
   }
   function spiderAI(m, dt, d) {                               // håller avstånd och skjuter nät
@@ -446,7 +472,7 @@
 
   function die() {
     state = 'dead'; deadAt = performance.now();
-    var kp = DF().keep; P.ore = Math.floor(P.ore * kp); P.iron = Math.floor(P.iron * kp); P.gold = Math.floor(P.gold * kp); P.star = Math.floor(P.star * kp); P.wood = Math.floor(P.wood * kp); P.stone = Math.floor(P.stone * kp); save();
+    var kp = DF().keep; P.ore = Math.floor(P.ore * kp); P.iron = Math.floor(P.iron * kp); P.gold = Math.floor(P.gold * kp); P.star = Math.floor(P.star * kp); P.red = Math.floor(P.red * kp); P.wood = Math.floor(P.wood * kp); P.stone = Math.floor(P.stone * kp); save();
     addTrauma(1); sparks(P.x, P.y, '#ffffff', 26); sfx('death');
   }
 

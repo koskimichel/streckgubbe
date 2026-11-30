@@ -77,6 +77,8 @@
   ];
   BIOMES.forEach(function (b, i) { b.i = i; });
   function lapOf(n) { return Math.floor((n - 1) / 25); }        // varv: 0 = första, 1 = kväll, 2+ = natt
+  function growN(n) { var L = C.laps; return n <= L.growFrom ? n : L.growFrom + (n - L.growFrom) * L.growMul; }   // v3.10: nivån som monstrens hälsa och skada räknas på
+  function mixOf(n) { return C.crafting.oreMix[lapOf(n) > 0 ? 5 : Math.min(4, Math.floor((n - 1) / 5))]; }   // v3.10: malmblandning (kvällen har egen)
   function biomeOf(n) { return BIOMES[Math.floor((n - 1) / 5) % BIOMES.length]; }
   var biome = BIOMES[0];
   var AIR_RATE = { snow: 0.05, sand: 0.09, embers: 0.12, fireflies: 0.45 };
@@ -88,9 +90,10 @@
     { name: 'järn', c1: '#f4f7fb', c2: '#aeb6c2', c3: '#545c6a' },
     { name: 'guld', c1: '#fff1a8', c2: '#f0c94a', c3: '#a8781f' },
     { name: 'stjärnmalm', c1: '#e6f5ff', c2: '#6ab8ff', c3: '#2a5aa0' },
-    { name: 'månsilver', c1: '#ffffff', c2: '#d9e6ff', c3: '#6f83b8' }   // v3.8: bara namn och färg för månnivåerna, ingen malm
+    { name: 'röd stjärnmalm', c1: '#ffd9d2', c2: '#ff5a4a', c3: '#8a1f1a' }   // v3.10: från kvällen, kräver stjärnhacka
   ];
-  var PICK_NAME = ['stenhacka', 'kopparhacka', 'järnhacka', 'guldhacka'];
+  var GEAR_MET = ['koppar', 'järn', 'guld', 'stjärnmalm', 'månsilver', 'röd stjärnmalm'];   // v3.10: utrustningens material per nivåsteg (månsilver är ingen malm)
+  var PICK_NAME = ['stenhacka', 'kopparhacka', 'järnhacka', 'guldhacka', 'stjärnhacka'];
   var DIFF_ORDER = ['latt', 'medel', 'svar'], DIFF_NAME = { latt: 'Lätt', medel: 'Medel', svar: 'Svår' };
   function DF() { return C.difficulty[settings.diff] || C.difficulty.latt; }
   function cycleDiff(dir) {
@@ -104,7 +107,7 @@
       x: 2.5 * TS, y: 2.5 * TS, r: 10, hearts: C.player.startHearts,
       hp: C.player.startHearts * C.player.hpPerHeart,
       str: C.player.startStrength, ore: 0, meat: 1, sword: 0,
-      fx: 1, fy: 0, cd: 0, inv: 0, swing: 0, walk: 0, moving: false, pu: 0, spk: 0, armor: 0, pick: 0, lamp: 0, slow: 0, moon: 0, moonEver: false, vx: 0, vy: 0, icy: 0, bolts: 0, wood: 0, stone: 0, iron: 0, gold: 0, star: 0, treasureSeen: false, bossDone: 0, chests: [], minedMap: {}, maxLevel: 1, flax: 0, hide: 0, rod: 0, knife: 0, quiver: 0, arrowHead: 0, spin: 0, bash: 0, parrow: 0, endure: 0, bashT: 0, spinA0: 0, atkBuf: 0, shards: 0, moonPower: 0, seen: [], spinDmg: 0, spinHits: [], spinTiles: [], stamina: null, tired: false, restT: 0, running: false, runSeen: false, tips: {}, spinCd: 0, bashCd: 0, pwrCd: 0, atkHold: 0, spinCharge: 0, bowHold: 0, spinT: 0, backSeen: false, flaxSeen: false, fish: null, portalLock: false, hasPick: false, shield: 0, bow: 0, arrows: 0, blocking: false, shootCd: 0, shotT: 0, blockFlash: 0, calmT: 0
+      fx: 1, fy: 0, cd: 0, inv: 0, swing: 0, walk: 0, moving: false, pu: 0, spk: 0, armor: 0, pick: 0, lamp: 0, slow: 0, moon: 0, moonEver: false, vx: 0, vy: 0, icy: 0, bolts: 0, wood: 0, stone: 0, iron: 0, gold: 0, star: 0, red: 0, redSeen: false, treasureSeen: false, bossDone: 0, chests: [], minedMap: {}, maxLevel: 1, flax: 0, hide: 0, rod: 0, knife: 0, quiver: 0, arrowHead: 0, spin: 0, bash: 0, parrow: 0, endure: 0, bashT: 0, spinA0: 0, atkBuf: 0, shards: 0, moonPower: 0, seen: [], spinDmg: 0, spinHits: [], spinTiles: [], stamina: null, tired: false, restT: 0, running: false, runSeen: false, tips: {}, spinCd: 0, bashCd: 0, pwrCd: 0, atkHold: 0, spinCharge: 0, bowHold: 0, spinT: 0, backSeen: false, flaxSeen: false, fish: null, portalLock: false, hasPick: false, shield: 0, bow: 0, arrows: 0, blocking: false, shootCd: 0, shotT: 0, blockFlash: 0, calmT: 0
     };
   }
   function maxHp() { return P.hearts * C.player.hpPerHeart; }
@@ -113,10 +116,10 @@
   function exitOpen() { return kills >= quota || level < (P.maxLevel || 1); }   // tillbaka på en klarad nivå är portalen öppen
   function treasureLevel(tw) { return tw * 5 + 1 + ((Math.imul(tw + 1, 2654435761) >>> 0) % 4); }
   function oldChests(cd) { var l = []; for (var tw = 0; treasureLevel(tw) <= cd; tw++) l.push(treasureLevel(tw)); return l; }   /* äldre sparningar: kistor till och med den senaste räknas som tagna */
-  function metalAmt(t) { return [P.ore, P.iron, P.gold, P.star][t] || 0; }   // P.ore = koppar (gamla malmen)
-  function addMetal(t, n) { if (t === 0) P.ore += n; else if (t === 1) P.iron += n; else if (t === 2) P.gold += n; else P.star += n; }
+  function metalAmt(t) { return [P.ore, P.iron, P.gold, P.star, P.red][t] || 0; }   // P.ore = koppar (gamla malmen), P.red = röd stjärnmalm (v3.10)
+  function addMetal(t, n) { if (t === 0) P.ore += n; else if (t === 1) P.iron += n; else if (t === 2) P.gold += n; else if (t === 4) P.red += n; else P.star += n; }
   function damage() {
-    var base = P.sword > 0 ? C.weapon.swordBaseDamage + C.weapon.damagePerSwordLevel * (P.sword - 1) : C.weapon.stickDamage;
+    var base = P.sword > 0 ? C.weapon.swordBaseDamage + C.weapon.damagePerSwordLevel * (P.sword - 1) + (C.weapon.highBonus || 0) * Math.max(0, P.sword - C.weapon.maxSwordLevel) : C.weapon.stickDamage;
     return (base + C.weapon.damagePerStrength * (P.str - 1)) * (P.moonPower ? C.moonPower.dmgMul : 1);   // v3.8: Månkraften
   }
   function power() { return P.sword + P.str - 1; }          // styr blixtarnas storlek
@@ -147,7 +150,7 @@
   function save() {
     try {
       localStorage.setItem(slotKey(slot), JSON.stringify({ diff: settings.diff, savedAt: Date.now(),
-        level: level, hearts: P.hearts, str: P.str, ore: P.ore, meat: P.meat, sword: P.sword, armor: P.armor, pick: P.pick, lamp: P.lamp, moon: P.moon, moonEver: P.moonEver, bolts: P.bolts, armorV: 2, bossDone: P.bossDone, chests: P.chests, minedMap: P.minedMap, maxLevel: P.maxLevel, flax: P.flax, hide: P.hide, rod: P.rod, knife: P.knife, quiver: P.quiver, quiverV: 3, spin: P.spin, bash: P.bash, parrow: P.parrow, endure: P.endure, runSeen: P.runSeen, tips: P.tips, arrowHead: P.arrowHead, backSeen: P.backSeen, flaxSeen: P.flaxSeen, hasPick: P.hasPick, shield: P.shield, bow: P.bow, arrows: P.arrows, wood: P.wood, stone: P.stone, iron: P.iron, gold: P.gold, star: P.star, treasureSeen: P.treasureSeen, shards: P.shards, moonPower: P.moonPower, seen: P.seen
+        level: level, hearts: P.hearts, str: P.str, ore: P.ore, meat: P.meat, sword: P.sword, armor: P.armor, pick: P.pick, lamp: P.lamp, moon: P.moon, moonEver: P.moonEver, bolts: P.bolts, armorV: 2, bossDone: P.bossDone, chests: P.chests, minedMap: P.minedMap, maxLevel: P.maxLevel, flax: P.flax, hide: P.hide, rod: P.rod, knife: P.knife, quiver: P.quiver, quiverV: 3, spin: P.spin, bash: P.bash, parrow: P.parrow, endure: P.endure, runSeen: P.runSeen, tips: P.tips, arrowHead: P.arrowHead, backSeen: P.backSeen, flaxSeen: P.flaxSeen, hasPick: P.hasPick, shield: P.shield, bow: P.bow, arrows: P.arrows, wood: P.wood, stone: P.stone, iron: P.iron, gold: P.gold, star: P.star, red: P.red, redSeen: P.redSeen, treasureSeen: P.treasureSeen, shards: P.shards, moonPower: P.moonPower, seen: P.seen
       }));
     } catch (e) {}
   }

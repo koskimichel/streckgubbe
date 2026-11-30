@@ -169,7 +169,7 @@
   function tabX(i) { return 480 - (TABS.length * TAB_W + (TABS.length - 1) * 12) / 2 + i * (TAB_W + 12); }
   function recipe(k, lvl) {                                      // v3.6: metallen kostar mer på Medel och Svår (costMul, tal eller lista per metall)
     var c = baseRecipe(k, lvl), m = DF().costMul || 1;
-    if (c && c.metal != null && m.length) m = m[c.metal];        // en faktor per metall: koppar, järn, guld, stjärnmalm
+    if (c && c.metal != null && m.length) m = m[c.metal] != null ? m[c.metal] : 1;   // en faktor per metall: koppar, järn, guld, stjärnmalm, röd
     if (!c || c.metal == null || m === 1) return c;
     var o = {}; for (var q in c) o[q] = c[q]; o.n = Math.round(c.n * m); return o;
   }
@@ -190,26 +190,27 @@
     return Cc.lantern[lvl];                                       // v3.6: lyktan kostar metall, månsten blir kraft
   }
   var QUIVER_NAME = ['Större koger', 'Läderkoger', 'Förstärkt koger', 'Koger med kopparband', 'Stort koger med järnband'];   // v3.7.2: fem steg
-  function swordName(l) { return l <= 2 ? 'Stensvärd' : l <= 5 ? 'Kopparsvärd' : l <= 8 ? 'Järnsvärd' : l <= 11 ? 'Guldsvärd' : l <= 15 ? 'Stjärnsvärd' : 'Månsvärd'; }
+  function swordName(l) { return l <= 2 ? 'Stensvärd' : l <= 5 ? 'Kopparsvärd' : l <= 8 ? 'Järnsvärd' : l <= 11 ? 'Guldsvärd' : l <= 15 ? 'Stjärnsvärd' : l <= 16 ? 'Månsvärd' : 'Rött stjärnsvärd'; }
   function U2() { return C.upgrades; }
-  var BOW_NAME = ['Träbåge', 'Järnbåge', 'Guldbåge', 'Månbåge'];
+  var BOW_NAME = ['Träbåge', 'Järnbåge', 'Guldbåge', 'Månbåge', 'Röd stjärnbåge'];
   function moonBase() { return { sword: C.weapon.maxSwordLevel, armor: C.upgrades.armor.max, shield: 4, bow: 3, head: 4, lamp: C.upgrades.lantern.max }; }   // v3.8: högsta nivån utan Månkraften
+  var RED_TIER = { sword: 1, armor: 1, shield: 1, bow: 1, head: 1 };   // v3.10: får en röd nivå efter månnivån (inte lyktan)
   function cap(s2) { return s2.charAt(0).toUpperCase() + s2.slice(1); }
   function allRows() {
     var U = C.upgrades, rows = [
-      { tab: 0, k: 'sword', name: swordName(Math.min(P.sword + 1, C.weapon.maxSwordLevel + 1)), lvl: P.sword, max: C.weapon.maxSwordLevel, desc: 'Mer skada mot monstren', icon: iconSwordBig },
-      { tab: 0, k: 'armor', name: P.armor < U.armor.max ? ARMOR_PART[P.armor % 4] + ' av ' + MET[Math.floor(P.armor / 4)].name : 'Månrustning', lvl: P.armor, max: U.armor.max,
-        desc: P.armor < U.armor.max ? (P.armor < 4 ? 'Ny del till rustningen' : 'Byter ut ' + ARMOR_PART[P.armor % 4].toLowerCase() + ' av ' + MET[Math.floor(P.armor / 4) - 1].name) + ', mindre skada' : P.armor === U.armor.max ? 'Månsilver, mindre skada' : 'Rustningen lyser av månsilver', icon: iconShield },
-      { tab: 0, k: 'shield', name: P.shield < 5 ? 'Sköld av ' + MET[P.shield].name : 'Månsköld', lvl: P.shield, max: 4,
-        desc: P.shield < 5 ? 'Håll in: stoppar ' + Math.round(C.shield.block[P.shield + 1] * 100) + ' % framifrån' : 'Stoppar ' + Math.round(C.shield.block[5] * 100) + ' % framifrån', icon: iconShieldRound },
-      { tab: 0, k: 'bow', name: P.bow < 4 ? BOW_NAME[P.bow] : 'Månbåge', lvl: P.bow, max: 3,
+      { tab: 0, k: 'sword', name: swordName(Math.min(P.sword + 1, C.weapon.maxSwordLevel + 2)), lvl: P.sword, max: C.weapon.maxSwordLevel, desc: 'Mer skada mot monstren', icon: iconSwordBig },
+      { tab: 0, k: 'armor', name: P.armor < U.armor.max ? ARMOR_PART[P.armor % 4] + ' av ' + MET[Math.floor(P.armor / 4)].name : P.armor === U.armor.max ? 'Månrustning' : 'Röd stjärnrustning', lvl: P.armor, max: U.armor.max,
+        desc: P.armor < U.armor.max ? (P.armor < 4 ? 'Ny del till rustningen' : 'Byter ut ' + ARMOR_PART[P.armor % 4].toLowerCase() + ' av ' + MET[Math.floor(P.armor / 4) - 1].name) + ', mindre skada' : P.armor === U.armor.max ? 'Månsilver, mindre skada' : P.armor === U.armor.max + 1 ? 'Röd stjärnmalm, ännu mindre skada' : 'Rustningen glöder av röd stjärnmalm', icon: iconShield },
+      { tab: 0, k: 'shield', name: P.shield === 4 ? 'Månsköld' : 'Sköld av ' + GEAR_MET[Math.min(5, P.shield)], lvl: P.shield, max: 4,
+        desc: P.shield < 6 ? 'Håll in: stoppar ' + Math.round(C.shield.block[P.shield + 1] * 100) + ' % framifrån' : 'Stoppar ' + Math.round(C.shield.block[6] * 100) + ' % framifrån', icon: iconShieldRound },
+      { tab: 0, k: 'bow', name: BOW_NAME[Math.min(4, P.bow)], lvl: P.bow, max: 3,
         desc: P.bow === 0 ? 'Skjut pilar på avstånd, siktar själv' : 'Längre räckvidd och mer skada', icon: iconBow },
-      { tab: 0, k: 'head', name: P.arrowHead < 5 ? 'Pilspetsar av ' + MET[P.arrowHead].name : 'Pilspetsar av månsilver', lvl: P.arrowHead, max: 4,
-        desc: 'Alla dina pilar gör mer skada' + (P.bow ? ': ' + fmt(arrowDamage()) + (P.arrowHead < 5 ? ' blir ' + fmt(Math.max(C.bow.headDmg[P.arrowHead + 1] * C.bow.bowMul[P.bow], damage() * C.bow.dmgMul[P.bow])) : '') : ''), icon: iconArrows },
-      { tab: 0, k: 'arrows', name: 'Pilar med ' + (P.arrowHead ? MET[P.arrowHead - 1].name : 'sten') + 'spets (+' + C.bow.arrowsPerCraft + ')', lvl: P.arrows, max: maxArrows(),
+      { tab: 0, k: 'head', name: 'Pilspetsar av ' + GEAR_MET[Math.min(5, P.arrowHead)], lvl: P.arrowHead, max: 4,
+        desc: 'Alla dina pilar gör mer skada' + (P.bow ? ': ' + fmt(arrowDamage()) + (P.arrowHead < 6 ? ' blir ' + fmt(Math.max(C.bow.headDmg[P.arrowHead + 1] * C.bow.bowMul[P.bow], damage() * C.bow.dmgMul[P.bow])) : '') : ''), icon: iconArrows },
+      { tab: 0, k: 'arrows', name: 'Pilar med ' + (P.arrowHead ? GEAR_MET[P.arrowHead - 1] : 'sten') + 'spets (+' + C.bow.arrowsPerCraft + ')', lvl: P.arrows, max: maxArrows(),
         desc: P.bow ? 'Trä och sten. Skada ' + fmt(arrowDamage()) + ' (spetsen ovan)' : 'Kräver en pilbåge', icon: iconArrows },
-      { tab: 1, k: 'pick', name: !P.hasPick ? 'Stenhacka' : P.pick < 3 ? cap(PICK_NAME[P.pick + 1]) : 'Guldhacka', lvl: P.hasPick ? P.pick + 1 : 0, max: 4,
-        desc: !P.hasPick ? 'Behövs för att bryta koppar' : P.pick < 3 ? 'Kan bryta ' + MET[P.pick + 1].name : 'Bryter all malm', icon: iconPick },
+      { tab: 1, k: 'pick', name: !P.hasPick ? 'Stenhacka' : cap(PICK_NAME[Math.min(4, P.pick + 1)]), lvl: P.hasPick ? P.pick + 1 : 0, max: 5,
+        desc: !P.hasPick ? 'Behövs för att bryta koppar' : P.pick < 4 ? 'Kan bryta ' + MET[P.pick + 1].name + (P.pick === 3 ? ' (finns från kvällen, nivå 26)' : '') : 'Bryter all malm', icon: iconPick },
       { tab: 1, k: 'lamp', name: P.lamp < U.lantern.max ? 'Lykta' : 'Månlykta', lvl: P.lamp, max: U.lantern.max, desc: P.lamp === 0 ? 'Mer ljus i grottorna' : 'Starkare ljus i grottorna och på natten', icon: iconLamp },
       { tab: 1, k: 'rod', name: 'Fiskespö', lvl: P.rod, max: 1, desc: 'Fiska vid dammar. En fisk räknas som mat.', icon: iconRod },
       { tab: 1, k: 'knife', name: 'Jaktkniv', lvl: P.knife, max: 1, desc: 'Flå djur som du fångat. Ger kött och ibland skinn.', icon: iconKnife },
@@ -227,7 +228,7 @@
     var MB = moonBase();                                          // v3.8: Månkraften ger en nivå till; utan den visas vad som väntar
     rows.forEach(function (r) {
       if (MB[r.k] == null) return;
-      if (P.moonPower) r.max = MB[r.k] + 1;
+      if (P.moonPower) r.max = MB[r.k] + 1 + (RED_TIER[r.k] || 0);
       else if (r.lvl >= MB[r.k]) { r.moonLock = true; r.desc = 'Nästa nivå kräver Månkraften (fem månskärvor)'; }
     });
     rows.forEach(function (r) { r.cost = r.lvl < r.max ? recipe(r.k, r.lvl + 1) : null; });
@@ -287,15 +288,15 @@
     if (!r.cost) { sfx('deny'); say(r.k === 'arrows' ? 'Kogret är fullt. Gör ett större koger under Verktyg.' : r.max === 1 ? 'Du har redan ' + r.name.toLowerCase() + '.' : r.name + ' är redan på högsta nivån'); return; }
     if (!canAfford(r.cost)) { sfx('deny'); say('Behöver ' + missingText(r.cost) + ' till'); return; }
     pay(r.cost);
-    if (r.k === 'sword') { P.sword++; say(P.sword === 1 ? 'Du gjorde ett stensvärd!' : P.sword > C.weapon.maxSwordLevel ? 'Månsvärd! Klingan lyser som månen.' : swordName(P.sword) + ', nivå ' + P.sword); }
-    else if (r.k === 'armor' && P.armor >= U2().armor.max) { P.armor++; say('Månrustning! Månsilver täcker hela rustningen.'); }
+    if (r.k === 'sword') { P.sword++; say(P.sword === 1 ? 'Du gjorde ett stensvärd!' : P.sword > C.weapon.maxSwordLevel + 1 ? 'Rött stjärnsvärd! Klingan glöder som kvällsmånen.' : P.sword > C.weapon.maxSwordLevel ? 'Månsvärd! Klingan lyser som månen.' : swordName(P.sword) + ', nivå ' + P.sword); }
+    else if (r.k === 'armor' && P.armor >= U2().armor.max) { P.armor++; say(P.armor > U2().armor.max + 1 ? 'Röd stjärnrustning! Den glöder i kvällsljuset.' : 'Månrustning! Månsilver täcker hela rustningen.'); }
     else if (r.k === 'armor') { var ap = (P.armor) % 4, am = Math.floor(P.armor / 4); P.armor++; say(ARMOR_PART[ap] + ' av ' + MET[am].name + '! Rustningen är nu nivå ' + P.armor + ' av 16.'); }
     else if (r.k === 'pick') { if (!P.hasPick) { P.hasPick = true; say('Du gjorde en stenhacka! Nu kan du bryta koppar.'); } else { P.pick++; say('Ny ' + PICK_NAME[P.pick] + '! Nu kan du bryta ' + MET[P.pick].name + '.'); } }
     else if (r.k === 'lamp') { P.lamp++; say(P.lamp > U2().lantern.max ? 'Månlykta! Den lyser med månens ljus.' : 'Lyktan är nu nivå ' + P.lamp); }
-    else if (r.k === 'shield') { P.shield++; say('Ny sköld av ' + MET[P.shield - 1].name + '! Håll in ' + (touchMode ? 'Sköld' : KN2('shield')) + ' för att parera.'); }
+    else if (r.k === 'shield') { P.shield++; say((P.shield === 5 ? 'Månsköld' : 'Ny sköld av ' + GEAR_MET[P.shield - 1]) + '! Håll in ' + (touchMode ? 'Sköld' : KN2('shield')) + ' för att parera.'); }
     else if (r.k === 'bow') { P.bow++; if (P.bow === 1) P.arrows = Math.max(P.arrows, Math.min(5, maxArrows())); say(BOW_NAME[P.bow - 1] + '! ' + (touchMode ? 'Tryck Skjut' : 'Tryck ' + KN('bow')) + ' för att skjuta.'); }
     else if (r.k === 'arrows') { var a0 = P.arrows; P.arrows = Math.max(a0, Math.min(maxArrows(), a0 + C.bow.arrowsPerCraft)); say('+' + (P.arrows - a0) + ' pilar (du har ' + P.arrows + ' av ' + maxArrows() + ')'); }
-    else if (r.k === 'head') { P.arrowHead++; say('Pilspetsar av ' + MET[P.arrowHead - 1].name + '! Pilarna gör nu ' + fmt(arrowDamage()) + ' i skada.'); }
+    else if (r.k === 'head') { P.arrowHead++; say('Pilspetsar av ' + GEAR_MET[P.arrowHead - 1] + '! Pilarna gör nu ' + fmt(arrowDamage()) + ' i skada.'); }
     else if (r.k === 'rod') { P.rod = 1; say('Ett fiskespö! Ställ dig vid en damm och tryck ' + (touchMode ? 'Fiska' : KN('use')) + '.'); }
     else if (r.k === 'knife') { P.knife = 1; say('En jaktkniv! Fånga ett djur och tryck ' + (touchMode ? 'Flå' : KN('use')) + ' för att flå det.'); }
     else if (r.k === 'endure') { P.endure++; P.stamina = C.powers.endure.stamina[P.endure]; say('Uthållighet nivå ' + P.endure + '! Nu orkar du springa ' + fmt(P.stamina) + ' sekunder.'); }
@@ -315,7 +316,7 @@
   }
   function iconShield() {
     g.beginPath(); g.moveTo(0, -14); g.lineTo(12, -9); g.quadraticCurveTo(11, 8, 0, 15); g.quadraticCurveTo(-11, 8, -12, -9); g.closePath();
-    g.fillStyle = ARMOR_MAT[Math.min(3, Math.floor(P.armor / 4))].col; g.fill(); g.strokeStyle = 'rgba(10,15,30,0.8)'; g.lineWidth = 1.6; g.stroke();   // färgen på nästa del
+    g.fillStyle = ARMOR_MAT[P.armor >= 17 ? 5 : P.armor >= 16 ? 4 : Math.min(3, Math.floor(P.armor / 4))].col; g.fill(); g.strokeStyle = 'rgba(10,15,30,0.8)'; g.lineWidth = 1.6; g.stroke();   // färgen på nästa del
     g.fillStyle = '#d9b24a'; g.fillRect(-1.5, -9, 3, 18); g.fillRect(-7, -2, 14, 3);
   }
   function iconPick() {
@@ -333,7 +334,7 @@
     chalkTitle('Smedjan', LW / 2, 54, 40);
     g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = PAL.gold;
     var inv = ['trä ' + P.wood, 'sten ' + P.stone];
-    for (var mt2 = 0; mt2 < 4; mt2++) if (metalAmt(mt2) > 0 || mt2 <= P.pick) inv.push(MET[mt2].name + ' ' + metalAmt(mt2));
+    for (var mt2 = 0; mt2 < MET.length; mt2++) if (metalAmt(mt2) > 0 || mt2 <= P.pick) inv.push(MET[mt2].name + ' ' + metalAmt(mt2));
     if (P.flax > 0 || P.rod) inv.push('lin ' + P.flax); if (P.hide > 0) inv.push('skinn ' + P.hide);
     if (P.moonEver || P.moon > 0) inv.push('månsten ' + P.moon);
     g.font = 'bold 16px ' + TXT; g.fillText('Du har: ' + inv.join(', '), LW / 2, 94);

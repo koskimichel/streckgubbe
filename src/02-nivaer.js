@@ -80,12 +80,12 @@
     var ex = W - 3, ey = H - 3;
     for (y = ey - 1; y <= ey + 1; y++) for (x = ex - 1; x <= ex + 1; x++) { if (y < H - 1 && x < W - 1) { map[y][x] = GRASS; isCave[y][x] = false; } }
     map[ey][ex] = EXIT;
-    var mix = C.crafting.oreMix[lapOf(n) > 0 ? 4 : Math.min(4, Math.floor((n - 1) / 5))];
+    var mix = mixOf(n);
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       if (map[y][x] === ORE) {                                   // malmsort efter världens blandning
         oreHp[x + ',' + y] = C.mining.hitsPerOre;
         var rv = rnd(), acc = 0, kk = 3;
-        for (var mi = 0; mi < 4; mi++) { acc += mix[mi]; if (rv < acc) { kk = mi; break; } }
+        for (var mi = 0; mi < mix.length; mi++) { acc += mix[mi]; if (rv < acc) { kk = mi; break; } }
         oreT[x + ',' + y] = kk;
       } else if (map[y][x] === TREE) treeHp[x + ',' + y] = C.crafting.treeHits;
     }
@@ -129,8 +129,8 @@
     for (i = 0; i < count; i++) {
       var s = freeSpot(rnd() < 0.65) || freeSpot(false); if (!s) continue;
       var k = pickType(), d = C.monsters[k];
-      var hp = (d.hpBase + d.hpPerLevel * n) * DF().mHp;
-      mons.push({ type: k, x: s.x, y: s.y, r: d.radius, hp: hp, maxHp: hp, dmg: (d.dmgBase + d.dmgPerLevel * n) * DF().mDmg,
+      var gn = growN(n), hp = (d.hpBase + d.hpPerLevel * gn) * DF().mHp;   // v3.10: växer långsammare efter nivå 25
+      mons.push({ type: k, x: s.x, y: s.y, r: d.radius, hp: hp, maxHp: hp, dmg: (d.dmgBase + d.dmgPerLevel * gn) * DF().mDmg,
         speed: Math.min(d.maxSpeed, d.speed + d.speedPerLevel * n), cd: 0, kx: 0, ky: 0, hit: 0, pop: 9, ph: rnd() * 6 });
       var eC = Math.min(C.laps.eliteMax, lapOf(n) * C.laps.eliteChancePerLap);
       if (eC > 0 && rnd() < eC) { var em = mons[mons.length - 1]; em.elite = true; em.hp *= C.laps.eliteHp; em.maxHp = em.hp; em.dmg *= C.laps.eliteDmg; }
@@ -146,8 +146,8 @@
         for (var yy = fy0 - 1; yy <= fy0 + 1; yy++) for (var xx = fx0 - 1; xx <= fx0 + 1; xx++) if (map[yy][xx] !== EXIT) { map[yy][xx] = isCave[yy][xx] ? CAVE : GRASS; delete oreHp[xx + ',' + yy]; }
         bs = { x: (fx0 + 0.5) * TS, y: (fy0 + 0.5) * TS };
       }
-      var BB = C.boss, bhp = (BB.hpBase + BB.hpPerLevel * n) * DF().bHp;
-      mons.push({ type: 'boss', x: bs.x, y: bs.y, r: BB.radius, hp: bhp, maxHp: bhp, dmg: (BB.dmgBase + BB.dmgPerLevel * n) * DF().mDmg, speed: BB.speed,
+      var BB = C.boss, bhp = (BB.hpBase + BB.hpPerLevel * growN(n)) * DF().bHp;
+      mons.push({ type: 'boss', x: bs.x, y: bs.y, r: BB.radius, hp: bhp, maxHp: bhp, dmg: (BB.dmgBase + BB.dmgPerLevel * growN(n)) * DF().mDmg, speed: BB.speed,
         cd: 0, kx: 0, ky: 0, hit: 0, pop: 9, ph: 0, ai: 'walk', aiT: 2.5, summoned: false, dirx: 1, diry: 0, kind: BOSS_KIND[biomeOf(n).i], phase2: false, chain: 0, hidden: 0 });
     }
     kills = 0; quota = mons.length;
@@ -187,10 +187,10 @@
     }
   }
   function ensureOre(n) {                                        // aldrig fastna: saknar du metallen till svärdet eller hackan får nivån sådan malm
-    var rows = allRows(), need = [], mix = C.crafting.oreMix[lapOf(n) > 0 ? 4 : Math.min(4, Math.floor((n - 1) / 5))], minT = 0;
+    var rows = allRows(), need = [], mix = mixOf(n), minT = 0;
     while (minT < 3 && !mix[minT]) minT++;                       // bara metaller som världen har "lämnat bakom sig", aldrig guld i Ängen
-    ['sword', 'pick'].forEach(function (k) {
-      var c = rowByKey(rows, k).cost;
+    ['sword', 'pick', 'armor', 'shield', 'bow', 'head', 'lamp'].forEach(function (k) {   // v3.10: all utrustning (lyktan behövde järn efter Snölandet)
+      var r = rowByKey(rows, k), c = r && r.cost;
       if (c && c.metal != null && c.metal <= minT && metalAmt(c.metal) < c.n && need.indexOf(c.metal) < 0 && (c.metal <= P.pick || (c.metal === 0 && !P.hasPick))) need.push(c.metal);
     });
     if (!need.length) return;
@@ -242,8 +242,8 @@
     if (m.type === 'spider' && Math.random() < Dr.spiderFlax) items.push({ t: 'flax', x: m.x + 12, y: m.y + 4 });
   }
   function lootMetal() {
-    var mix = C.crafting.oreMix[lapOf(level) > 0 ? 4 : Math.min(4, Math.floor((level - 1) / 5))], rv = Math.random(), acc = 0;
-    for (var i = 0; i < 4; i++) { acc += mix[i]; if (rv < acc) return i; }
+    var mix = mixOf(level), rv = Math.random(), acc = 0;
+    for (var i = 0; i < mix.length; i++) { acc += mix[i]; if (rv < acc) return i; }
     return 3;
   }
   function catchPrey(p) {

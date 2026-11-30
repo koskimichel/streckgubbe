@@ -82,7 +82,7 @@
     if (P.moonEver || P.moon > 0) stats.splice(2, 0, [function (x, y) { moonShape(x, y, 0.62); }, String(P.moon)]);
     stats.splice(0, 0, [function (x, y) { g.save(); g.translate(x, y); g.scale(0.55, 0.55); iconBolt(); g.restore(); }, P.bolts + '/' + C.boltPower.max, touchMode ? null : KS('bolt')]);
     var metStats = [];                                           // metaller som du har eller kan bryta
-    for (var mt = 0; mt < 4; mt++) if (metalAmt(mt) > 0 || mt <= P.pick) (function (q) { metStats.push([function (x, y) { iconMetal(x, y, q); }, String(metalAmt(q))]); })(mt);
+    for (var mt = 0; mt < MET.length; mt++) if (metalAmt(mt) > 0 || mt <= P.pick) (function (q) { metStats.push([function (x, y) { iconMetal(x, y, q); }, String(metalAmt(q))]); })(mt);
     stats.splice.apply(stats, [3, 0].concat(metStats));
     if (P.bow > 0) stats.splice(1, 0, [iconArrowSmall, String(P.arrows), touchMode ? null : KS('bow')]);   // pilar
     if (P.shards > 0) stats.push([function (x, y) { moonDisc(x, y, 8.5, Math.min(10, P.shards)); }, (P.shards > C.moonPower.perLap ? Math.min(C.moonPower.perLap, P.shards - C.moonPower.perLap) : P.shards) + '/' + C.moonPower.perLap]);   // v3.8: månskärvor i det här varvet

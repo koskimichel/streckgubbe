@@ -42,7 +42,8 @@
     if (l <= 8) return { col: '#c9d0da', edge: '#ffffff', glow: l >= 8 ? 'rgba(210,225,255,0.18)' : null };
     if (l <= 11) return { col: '#f0c94a', edge: '#fff1a8', glow: 'rgba(255,225,77,0.25)' };
     if (l <= 15) return { col: '#6ab8ff', edge: '#e6f5ff', glow: 'rgba(120,190,255,0.35)', star: true };
-    return { col: '#e4ecff', edge: '#ffffff', glow: 'rgba(205,225,255,0.5)', star: true };   // v3.8: Månsvärd
+    if (l <= 16) return { col: '#e4ecff', edge: '#ffffff', glow: 'rgba(205,225,255,0.5)', star: true };   // v3.8: Månsvärd
+    return { col: '#ff5a4a', edge: '#ffd9d2', glow: 'rgba(255,90,70,0.5)', star: true };   // v3.10: rött stjärnsvärd
   }
   function drawWeapon(hx, hy, ang, a) {
     var ca = Math.cos(ang), sa = Math.sin(ang), L = a.len;
@@ -78,9 +79,9 @@
 
   // Rustningen växer: 1 bröstplåt, 2 axelskydd, 3 hjälm, 4 blått stål med plym, 5 guld som glimmar
   // Rustningen har fyra delar (0 bröstplåt, 1 hjälm, 2 axelskydd, 3 benskydd) som byggs och byts en i taget.
-  var ARMOR_MAT = [{ col: '#e0763a', dark: '#7a3414' }, { col: '#c9d0da', dark: '#545c6a' }, { col: '#f0c94a', dark: '#a8781f' }, { col: '#6ab8ff', dark: '#2a5aa0' }, { col: '#e4ecff', dark: '#5d6fa8' }];   // v3.8: månsilver
+  var ARMOR_MAT = [{ col: '#e0763a', dark: '#7a3414' }, { col: '#c9d0da', dark: '#545c6a' }, { col: '#f0c94a', dark: '#a8781f' }, { col: '#6ab8ff', dark: '#2a5aa0' }, { col: '#e4ecff', dark: '#5d6fa8' }, { col: '#ff5a4a', dark: '#8a1f1a' }];   // v3.8: månsilver
   var ARMOR_PART = ['Bröstplåt', 'Hjälm', 'Axelskydd', 'Benskydd'];
-  function armorPartTier(p, a) { a = a == null ? P.armor : a; if (a > 16) return 4; return a < p + 1 ? -1 : Math.min(3, Math.floor((a - p - 1) / 4)); }   // v3.8: 17 = Månrustning
+  function armorPartTier(p, a) { a = a == null ? P.armor : a; if (a > 17) return 5; if (a > 16) return 4; return a < p + 1 ? -1 : Math.min(3, Math.floor((a - p - 1) / 4)); }   // v3.8: 17 = Månrustning
   function drawArmor() {
     var a = P.armor; if (a <= 0) return;
     var bob = P.moving ? Math.abs(Math.cos(P.walk)) * 1.2 : 0, lgw = P.moving ? Math.sin(P.walk) * 5 : 0, x = P.x, y = P.y - bob, M, s;
@@ -153,9 +154,9 @@
     g.restore();
   }
   // Båge: ang = skjutriktning, L = halva längden, pull 0-1 drar strängen bakåt, nocked = pil på strängen.
-  var BOW_COL = [null, { limb: '#a8743c', dark: '#5e3b18' }, { limb: '#c9d0da', dark: '#545c6a' }, { limb: '#f0c94a', dark: '#a8781f' }, { limb: '#e4ecff', dark: '#5d6fa8' }];   // v3.8: Månbåge
+  var BOW_COL = [null, { limb: '#a8743c', dark: '#5e3b18' }, { limb: '#c9d0da', dark: '#545c6a' }, { limb: '#f0c94a', dark: '#a8781f' }, { limb: '#e4ecff', dark: '#5d6fa8' }, { limb: '#ff5a4a', dark: '#8a1f1a' }];   // v3.8: Månbåge, v3.10: röd stjärnbåge
   function drawBowShape(cx, cy, ang, L, tier, pull, nocked) {
-    var B = BOW_COL[Math.max(1, Math.min(4, tier))], dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx, back = L * 0.42;
+    var B = BOW_COL[Math.max(1, Math.min(5, tier))], dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx, back = L * 0.42;
     var t1x = cx + px * L - dx * back, t1y = cy + py * L - dy * back, t2x = cx - px * L - dx * back, t2y = cy - py * L - dy * back;
     var nx = cx - dx * (back + pull * 5), ny = cy - dy * (back + pull * 5);
     g.lineCap = 'round'; g.lineJoin = 'round';
@@ -338,12 +339,17 @@
     } else if (dc === 'frost') {                                 // Snölandet: iskristaller ovanpå och vit kant
       g.fillStyle = 'rgba(255,255,255,0.95)'; g.strokeStyle = 'rgba(120,180,220,0.9)'; g.lineWidth = 0.8;
       [-5, 0, 5].forEach(function (dx, j) { var h = j === 1 ? 7 : 5; g.beginPath(); g.moveTo(m.x + dx - 2.2, top + 2); g.lineTo(m.x + dx, top + 2 - h); g.lineTo(m.x + dx + 2.2, top + 2); g.closePath(); g.fill(); g.stroke(); });
-    } else if (dc === 'magma') {                                 // Lavalandet: glöd och glödande sprickor
+    } else if (dc === 'magma') {                                 // Lavalandet: glöd, och en liten eldflamma på huvudet (v3.10: förut sprickor som täckte ögonen)
       g.save(); g.globalCompositeOperation = 'lighter'; glow(m.x, m.y, m.r * 1.7, '255,110,40', 0.28 + 0.08 * Math.sin(time * 4 + m.ph)); g.restore();
-      if (t === 'ghost') return;
-      g.strokeStyle = 'rgba(255,190,60,' + (0.75 + 0.25 * Math.sin(time * 5 + m.ph)) + ')'; g.lineWidth = 1.4; g.lineCap = 'round'; g.beginPath();
-      g.moveTo(m.x - m.r * 0.5, m.y - 1); g.lineTo(m.x - m.r * 0.15, m.y + 3); g.lineTo(m.x - m.r * 0.3, m.y + m.r * 0.5);
-      g.moveTo(m.x + m.r * 0.45, m.y - 3); g.lineTo(m.x + m.r * 0.2, m.y + 2); g.stroke();
+      if (t !== 'slime' && t !== 'brute') return;
+      var fl = Math.sin(time * 9 + m.ph), big = t === 'brute', h = (big ? 10 : 8) + fl * 1.6, w = big ? 4.6 : 3.8, fx = m.x + Math.sin(time * 6 + m.ph) * 0.8, fy = top + 2;
+      g.save(); g.globalCompositeOperation = 'lighter'; glow(fx, fy - h * 0.5, h * 1.3, '255,140,40', 0.4); g.restore();
+      [[1, '#ff5a1a'], [0.68, '#ffa630'], [0.38, '#fff0a0']].forEach(function (q) {   // tre lager: röd, orange, ljusgul kärna
+        var s = q[0]; g.fillStyle = q[1]; g.beginPath(); g.moveTo(fx - w * s, fy);
+        g.quadraticCurveTo(fx - w * s, fy - h * s * 0.55, fx + fl * 0.9 * s, fy - h * s);
+        g.quadraticCurveTo(fx + w * s, fy - h * s * 0.55, fx + w * s, fy);
+        g.quadraticCurveTo(fx, fy + w * s * 0.7, fx - w * s, fy); g.closePath(); g.fill();
+      });
     }
   }
   function drawMonsters() {
@@ -593,7 +599,7 @@
         g.restore(); g.save(); g.translate(a.x, a.y); g.scale(1.5, 1.5); g.translate(-a.x, -a.y);
       }
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x - ux * 12, a.y - uy * 12); g.lineTo(a.x, a.y); g.stroke();
-      g.fillStyle = ['#9a9ea6', '#e0763a', '#c9d0da', '#f0c94a', '#6ab8ff'][a.head || 0]; g.beginPath(); g.moveTo(a.x + ux * 4, a.y + uy * 4); g.lineTo(a.x - uy * 2.5, a.y + ux * 2.5); g.lineTo(a.x + uy * 2.5, a.y - ux * 2.5); g.closePath(); g.fill();
+      g.fillStyle = ['#9a9ea6', '#e0763a', '#c9d0da', '#f0c94a', '#6ab8ff', '#e4ecff', '#ff5a4a'][a.head || 0]; g.beginPath(); g.moveTo(a.x + ux * 4, a.y + uy * 4); g.lineTo(a.x - uy * 2.5, a.y + ux * 2.5); g.lineTo(a.x + uy * 2.5, a.y - ux * 2.5); g.closePath(); g.fill();
       g.strokeStyle = '#f4f4f4'; g.lineWidth = 1.2; g.beginPath();
       g.moveTo(a.x - ux * 12, a.y - uy * 12); g.lineTo(a.x - ux * 15 - uy * 3, a.y - uy * 15 + ux * 3);
       g.moveTo(a.x - ux * 12, a.y - uy * 12); g.lineTo(a.x - ux * 15 + uy * 3, a.y - uy * 15 - ux * 3); g.stroke();

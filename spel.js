@@ -145,6 +145,8 @@
   ];
   BIOMES.forEach(function (b, i) { b.i = i; });
   function lapOf(n) { return Math.floor((n - 1) / 25); }        // varv: 0 = första, 1 = kväll, 2+ = natt
+  function growN(n) { var L = C.laps; return n <= L.growFrom ? n : L.growFrom + (n - L.growFrom) * L.growMul; }   // v3.10: nivån som monstrens hälsa och skada räknas på
+  function mixOf(n) { return C.crafting.oreMix[lapOf(n) > 0 ? 5 : Math.min(4, Math.floor((n - 1) / 5))]; }   // v3.10: malmblandning (kvällen har egen)
   function biomeOf(n) { return BIOMES[Math.floor((n - 1) / 5) % BIOMES.length]; }
   var biome = BIOMES[0];
   var AIR_RATE = { snow: 0.05, sand: 0.09, embers: 0.12, fireflies: 0.45 };
@@ -156,9 +158,10 @@
     { name: 'järn', c1: '#f4f7fb', c2: '#aeb6c2', c3: '#545c6a' },
     { name: 'guld', c1: '#fff1a8', c2: '#f0c94a', c3: '#a8781f' },
     { name: 'stjärnmalm', c1: '#e6f5ff', c2: '#6ab8ff', c3: '#2a5aa0' },
-    { name: 'månsilver', c1: '#ffffff', c2: '#d9e6ff', c3: '#6f83b8' }   // v3.8: bara namn och färg för månnivåerna, ingen malm
+    { name: 'röd stjärnmalm', c1: '#ffd9d2', c2: '#ff5a4a', c3: '#8a1f1a' }   // v3.10: från kvällen, kräver stjärnhacka
   ];
-  var PICK_NAME = ['stenhacka', 'kopparhacka', 'järnhacka', 'guldhacka'];
+  var GEAR_MET = ['koppar', 'järn', 'guld', 'stjärnmalm', 'månsilver', 'röd stjärnmalm'];   // v3.10: utrustningens material per nivåsteg (månsilver är ingen malm)
+  var PICK_NAME = ['stenhacka', 'kopparhacka', 'järnhacka', 'guldhacka', 'stjärnhacka'];
   var DIFF_ORDER = ['latt', 'medel', 'svar'], DIFF_NAME = { latt: 'Lätt', medel: 'Medel', svar: 'Svår' };
   function DF() { return C.difficulty[settings.diff] || C.difficulty.latt; }
   function cycleDiff(dir) {
@@ -172,7 +175,7 @@
       x: 2.5 * TS, y: 2.5 * TS, r: 10, hearts: C.player.startHearts,
       hp: C.player.startHearts * C.player.hpPerHeart,
       str: C.player.startStrength, ore: 0, meat: 1, sword: 0,
-      fx: 1, fy: 0, cd: 0, inv: 0, swing: 0, walk: 0, moving: false, pu: 0, spk: 0, armor: 0, pick: 0, lamp: 0, slow: 0, moon: 0, moonEver: false, vx: 0, vy: 0, icy: 0, bolts: 0, wood: 0, stone: 0, iron: 0, gold: 0, star: 0, treasureSeen: false, bossDone: 0, chests: [], minedMap: {}, maxLevel: 1, flax: 0, hide: 0, rod: 0, knife: 0, quiver: 0, arrowHead: 0, spin: 0, bash: 0, parrow: 0, endure: 0, bashT: 0, spinA0: 0, atkBuf: 0, shards: 0, moonPower: 0, seen: [], spinDmg: 0, spinHits: [], spinTiles: [], stamina: null, tired: false, restT: 0, running: false, runSeen: false, tips: {}, spinCd: 0, bashCd: 0, pwrCd: 0, atkHold: 0, spinCharge: 0, bowHold: 0, spinT: 0, backSeen: false, flaxSeen: false, fish: null, portalLock: false, hasPick: false, shield: 0, bow: 0, arrows: 0, blocking: false, shootCd: 0, shotT: 0, blockFlash: 0, calmT: 0
+      fx: 1, fy: 0, cd: 0, inv: 0, swing: 0, walk: 0, moving: false, pu: 0, spk: 0, armor: 0, pick: 0, lamp: 0, slow: 0, moon: 0, moonEver: false, vx: 0, vy: 0, icy: 0, bolts: 0, wood: 0, stone: 0, iron: 0, gold: 0, star: 0, red: 0, redSeen: false, treasureSeen: false, bossDone: 0, chests: [], minedMap: {}, maxLevel: 1, flax: 0, hide: 0, rod: 0, knife: 0, quiver: 0, arrowHead: 0, spin: 0, bash: 0, parrow: 0, endure: 0, bashT: 0, spinA0: 0, atkBuf: 0, shards: 0, moonPower: 0, seen: [], spinDmg: 0, spinHits: [], spinTiles: [], stamina: null, tired: false, restT: 0, running: false, runSeen: false, tips: {}, spinCd: 0, bashCd: 0, pwrCd: 0, atkHold: 0, spinCharge: 0, bowHold: 0, spinT: 0, backSeen: false, flaxSeen: false, fish: null, portalLock: false, hasPick: false, shield: 0, bow: 0, arrows: 0, blocking: false, shootCd: 0, shotT: 0, blockFlash: 0, calmT: 0
     };
   }
   function maxHp() { return P.hearts * C.player.hpPerHeart; }
@@ -181,10 +184,10 @@
   function exitOpen() { return kills >= quota || level < (P.maxLevel || 1); }   // tillbaka på en klarad nivå är portalen öppen
   function treasureLevel(tw) { return tw * 5 + 1 + ((Math.imul(tw + 1, 2654435761) >>> 0) % 4); }
   function oldChests(cd) { var l = []; for (var tw = 0; treasureLevel(tw) <= cd; tw++) l.push(treasureLevel(tw)); return l; }   /* äldre sparningar: kistor till och med den senaste räknas som tagna */
-  function metalAmt(t) { return [P.ore, P.iron, P.gold, P.star][t] || 0; }   // P.ore = koppar (gamla malmen)
-  function addMetal(t, n) { if (t === 0) P.ore += n; else if (t === 1) P.iron += n; else if (t === 2) P.gold += n; else P.star += n; }
+  function metalAmt(t) { return [P.ore, P.iron, P.gold, P.star, P.red][t] || 0; }   // P.ore = koppar (gamla malmen), P.red = röd stjärnmalm (v3.10)
+  function addMetal(t, n) { if (t === 0) P.ore += n; else if (t === 1) P.iron += n; else if (t === 2) P.gold += n; else if (t === 4) P.red += n; else P.star += n; }
   function damage() {
-    var base = P.sword > 0 ? C.weapon.swordBaseDamage + C.weapon.damagePerSwordLevel * (P.sword - 1) : C.weapon.stickDamage;
+    var base = P.sword > 0 ? C.weapon.swordBaseDamage + C.weapon.damagePerSwordLevel * (P.sword - 1) + (C.weapon.highBonus || 0) * Math.max(0, P.sword - C.weapon.maxSwordLevel) : C.weapon.stickDamage;
     return (base + C.weapon.damagePerStrength * (P.str - 1)) * (P.moonPower ? C.moonPower.dmgMul : 1);   // v3.8: Månkraften
   }
   function power() { return P.sword + P.str - 1; }          // styr blixtarnas storlek
@@ -215,7 +218,7 @@
   function save() {
     try {
       localStorage.setItem(slotKey(slot), JSON.stringify({ diff: settings.diff, savedAt: Date.now(),
-        level: level, hearts: P.hearts, str: P.str, ore: P.ore, meat: P.meat, sword: P.sword, armor: P.armor, pick: P.pick, lamp: P.lamp, moon: P.moon, moonEver: P.moonEver, bolts: P.bolts, armorV: 2, bossDone: P.bossDone, chests: P.chests, minedMap: P.minedMap, maxLevel: P.maxLevel, flax: P.flax, hide: P.hide, rod: P.rod, knife: P.knife, quiver: P.quiver, quiverV: 3, spin: P.spin, bash: P.bash, parrow: P.parrow, endure: P.endure, runSeen: P.runSeen, tips: P.tips, arrowHead: P.arrowHead, backSeen: P.backSeen, flaxSeen: P.flaxSeen, hasPick: P.hasPick, shield: P.shield, bow: P.bow, arrows: P.arrows, wood: P.wood, stone: P.stone, iron: P.iron, gold: P.gold, star: P.star, treasureSeen: P.treasureSeen, shards: P.shards, moonPower: P.moonPower, seen: P.seen
+        level: level, hearts: P.hearts, str: P.str, ore: P.ore, meat: P.meat, sword: P.sword, armor: P.armor, pick: P.pick, lamp: P.lamp, moon: P.moon, moonEver: P.moonEver, bolts: P.bolts, armorV: 2, bossDone: P.bossDone, chests: P.chests, minedMap: P.minedMap, maxLevel: P.maxLevel, flax: P.flax, hide: P.hide, rod: P.rod, knife: P.knife, quiver: P.quiver, quiverV: 3, spin: P.spin, bash: P.bash, parrow: P.parrow, endure: P.endure, runSeen: P.runSeen, tips: P.tips, arrowHead: P.arrowHead, backSeen: P.backSeen, flaxSeen: P.flaxSeen, hasPick: P.hasPick, shield: P.shield, bow: P.bow, arrows: P.arrows, wood: P.wood, stone: P.stone, iron: P.iron, gold: P.gold, star: P.star, red: P.red, redSeen: P.redSeen, treasureSeen: P.treasureSeen, shards: P.shards, moonPower: P.moonPower, seen: P.seen
       }));
     } catch (e) {}
   }
@@ -309,12 +312,12 @@
     var ex = W - 3, ey = H - 3;
     for (y = ey - 1; y <= ey + 1; y++) for (x = ex - 1; x <= ex + 1; x++) { if (y < H - 1 && x < W - 1) { map[y][x] = GRASS; isCave[y][x] = false; } }
     map[ey][ex] = EXIT;
-    var mix = C.crafting.oreMix[lapOf(n) > 0 ? 4 : Math.min(4, Math.floor((n - 1) / 5))];
+    var mix = mixOf(n);
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       if (map[y][x] === ORE) {                                   // malmsort efter världens blandning
         oreHp[x + ',' + y] = C.mining.hitsPerOre;
         var rv = rnd(), acc = 0, kk = 3;
-        for (var mi = 0; mi < 4; mi++) { acc += mix[mi]; if (rv < acc) { kk = mi; break; } }
+        for (var mi = 0; mi < mix.length; mi++) { acc += mix[mi]; if (rv < acc) { kk = mi; break; } }
         oreT[x + ',' + y] = kk;
       } else if (map[y][x] === TREE) treeHp[x + ',' + y] = C.crafting.treeHits;
     }
@@ -358,8 +361,8 @@
     for (i = 0; i < count; i++) {
       var s = freeSpot(rnd() < 0.65) || freeSpot(false); if (!s) continue;
       var k = pickType(), d = C.monsters[k];
-      var hp = (d.hpBase + d.hpPerLevel * n) * DF().mHp;
-      mons.push({ type: k, x: s.x, y: s.y, r: d.radius, hp: hp, maxHp: hp, dmg: (d.dmgBase + d.dmgPerLevel * n) * DF().mDmg,
+      var gn = growN(n), hp = (d.hpBase + d.hpPerLevel * gn) * DF().mHp;   // v3.10: växer långsammare efter nivå 25
+      mons.push({ type: k, x: s.x, y: s.y, r: d.radius, hp: hp, maxHp: hp, dmg: (d.dmgBase + d.dmgPerLevel * gn) * DF().mDmg,
         speed: Math.min(d.maxSpeed, d.speed + d.speedPerLevel * n), cd: 0, kx: 0, ky: 0, hit: 0, pop: 9, ph: rnd() * 6 });
       var eC = Math.min(C.laps.eliteMax, lapOf(n) * C.laps.eliteChancePerLap);
       if (eC > 0 && rnd() < eC) { var em = mons[mons.length - 1]; em.elite = true; em.hp *= C.laps.eliteHp; em.maxHp = em.hp; em.dmg *= C.laps.eliteDmg; }
@@ -375,8 +378,8 @@
         for (var yy = fy0 - 1; yy <= fy0 + 1; yy++) for (var xx = fx0 - 1; xx <= fx0 + 1; xx++) if (map[yy][xx] !== EXIT) { map[yy][xx] = isCave[yy][xx] ? CAVE : GRASS; delete oreHp[xx + ',' + yy]; }
         bs = { x: (fx0 + 0.5) * TS, y: (fy0 + 0.5) * TS };
       }
-      var BB = C.boss, bhp = (BB.hpBase + BB.hpPerLevel * n) * DF().bHp;
-      mons.push({ type: 'boss', x: bs.x, y: bs.y, r: BB.radius, hp: bhp, maxHp: bhp, dmg: (BB.dmgBase + BB.dmgPerLevel * n) * DF().mDmg, speed: BB.speed,
+      var BB = C.boss, bhp = (BB.hpBase + BB.hpPerLevel * growN(n)) * DF().bHp;
+      mons.push({ type: 'boss', x: bs.x, y: bs.y, r: BB.radius, hp: bhp, maxHp: bhp, dmg: (BB.dmgBase + BB.dmgPerLevel * growN(n)) * DF().mDmg, speed: BB.speed,
         cd: 0, kx: 0, ky: 0, hit: 0, pop: 9, ph: 0, ai: 'walk', aiT: 2.5, summoned: false, dirx: 1, diry: 0, kind: BOSS_KIND[biomeOf(n).i], phase2: false, chain: 0, hidden: 0 });
     }
     kills = 0; quota = mons.length;
@@ -416,10 +419,10 @@
     }
   }
   function ensureOre(n) {                                        // aldrig fastna: saknar du metallen till svärdet eller hackan får nivån sådan malm
-    var rows = allRows(), need = [], mix = C.crafting.oreMix[lapOf(n) > 0 ? 4 : Math.min(4, Math.floor((n - 1) / 5))], minT = 0;
+    var rows = allRows(), need = [], mix = mixOf(n), minT = 0;
     while (minT < 3 && !mix[minT]) minT++;                       // bara metaller som världen har "lämnat bakom sig", aldrig guld i Ängen
-    ['sword', 'pick'].forEach(function (k) {
-      var c = rowByKey(rows, k).cost;
+    ['sword', 'pick', 'armor', 'shield', 'bow', 'head', 'lamp'].forEach(function (k) {   // v3.10: all utrustning (lyktan behövde järn efter Snölandet)
+      var r = rowByKey(rows, k), c = r && r.cost;
       if (c && c.metal != null && c.metal <= minT && metalAmt(c.metal) < c.n && need.indexOf(c.metal) < 0 && (c.metal <= P.pick || (c.metal === 0 && !P.hasPick))) need.push(c.metal);
     });
     if (!need.length) return;
@@ -471,8 +474,8 @@
     if (m.type === 'spider' && Math.random() < Dr.spiderFlax) items.push({ t: 'flax', x: m.x + 12, y: m.y + 4 });
   }
   function lootMetal() {
-    var mix = C.crafting.oreMix[lapOf(level) > 0 ? 4 : Math.min(4, Math.floor((level - 1) / 5))], rv = Math.random(), acc = 0;
-    for (var i = 0; i < 4; i++) { acc += mix[i]; if (rv < acc) return i; }
+    var mix = mixOf(level), rv = Math.random(), acc = 0;
+    for (var i = 0; i < mix.length; i++) { acc += mix[i]; if (rv < acc) return i; }
     return 3;
   }
   function catchPrey(p) {
@@ -621,7 +624,7 @@
       pz.runes[i].bad = 0.6; pz.input = []; pz.perfect = false; sfx('deny'); say('Fel ordning! Titta igen.');
       pz.show = { active: true, i: -1, t: 1.0 };
       if (settings.diff === 'svar') {                            // på Svår kommer ett monster vid fel
-        var d0 = C.monsters.slime, hp0 = (d0.hpBase + d0.hpPerLevel * level) * DF().mHp, sx = P.x + 50, sy = P.y;
+        var d0 = C.monsters.slime, hp0 = (d0.hpBase + d0.hpPerLevel * growN(level)) * DF().mHp, sx = P.x + 50, sy = P.y;
         if (blockedAt(sx, sy, d0.radius)) { sx = P.x; sy = P.y - 40; }
         mons.push({ type: 'slime', x: sx, y: sy, r: d0.radius, hp: hp0, maxHp: hp0, dmg: (d0.dmgBase + d0.dmgPerLevel * level) * DF().mDmg, speed: d0.speed, cd: 1, kx: 0, ky: 0, hit: 0, pop: 0, ph: 0 });
         quota++; sparks(sx, sy, '#c9bfff', 12);
@@ -639,7 +642,7 @@
     say(pz.perfect ? 'Perfekt! Dörren till skattkammaren öppnas.' : 'Dörren till skattkammaren öppnas!');
   }
   function openChest() {
-    var pz = puzzle, ch = pz.chest, wi = Math.floor((level - 1) / 5) % 5, tier = Math.min(3, wi + 1 + lapOf(level)), n = 4 + wi + (pz.perfect ? 2 : 0);
+    var pz = puzzle, ch = pz.chest, wi = Math.floor((level - 1) / 5) % 5, tier = lapOf(level) > 0 ? 4 : Math.min(3, wi + 1), n = 4 + wi + (pz.perfect ? 2 : 0);
     ch.taken = true; P.chests.push(level); P.wood += C.treasure.chestWood; addMetal(tier, n); P.moon += C.treasure.moon; P.moonEver = true;
     sfxFile('kista', 'bossdown'); addTrauma(0.4); sparks(ch.x, ch.y, PAL.bolt, 30); fx.push({ k: 'r', x: ch.x, y: ch.y, t: 0.6, life: 0.6 });
     floatText(ch.x, ch.y - 30, '+' + n + ' ' + MET[tier].name, MET[tier].c2);
@@ -671,7 +674,7 @@
   function newGame() { P = newPlayer(); settings.guide = true; applySettings(); if (window.LJUD) LJUD.duck(false); startLevel(1); P.seen.push('intro'); showStory(STORY_INTRO); }   // v3.8: introt
   function continueGame(s) {
     if (s.diff && C.difficulty[s.diff]) { settings.diff = s.diff; applySettings(); }   // svårigheten följer sparplatsen
-    P = newPlayer(); P.hearts = s.hearts; P.str = s.str; P.ore = s.ore; P.meat = s.meat; P.sword = Math.min(s.sword, C.weapon.maxSwordLevel + 1);   /* v3.8: 16 = Månsvärd */ P.armor = s.armor || 0; if (s.armorV !== 2 && P.armor > 0) P.armor = [0, 3, 6, 10, 13, 16][Math.min(5, P.armor)]; /* äldre sparningar: samma skydd i nya skalan */ P.pick = s.pick || 0; P.lamp = s.lamp || 0; P.moon = s.moon || 0; P.moonEver = !!s.moonEver; P.bolts = s.bolts || 0; P.wood = s.wood || 0; P.stone = s.stone || 0; P.bossDone = s.bossDone || 0; P.chests = s.chests || oldChests(s.chestDone || 0); P.minedMap = s.minedMap || {}; if (!s.minedMap && s.mined && s.minedLevel) P.minedMap[s.minedLevel] = s.mined; P.maxLevel = s.maxLevel || s.level; P.flax = s.flax || 0; P.hide = s.hide || 0; P.rod = s.rod || 0; P.knife = s.knife || 0; P.quiver = s.quiverV === 3 ? (s.quiver || 0) : s.quiverV === 2 ? [0, 1, 3, 5][Math.min(3, s.quiver || 0)] : (s.quiver ? 5 : 0);   /* v3.7.2: fem steg (10/20/30 pilar = steg 1/3/5) */ P.spin = s.spin || 0; P.bash = s.bash || 0; P.parrow = s.parrow || 0; P.endure = s.endure || 0; P.runSeen = !!s.runSeen; P.tips = s.tips || {}; ['spin', 'bash', 'parrow'].forEach(function (k) { if (P[k] > 0 && !P.tips[k]) P.tips[k] = 2; });   /* v3.9: krafter man redan har behöver ingen provguide */ P.arrowHead = s.arrowHead || 0; P.backSeen = !!s.backSeen; P.flaxSeen = !!s.flaxSeen; P.hasPick = s.hasPick != null ? !!s.hasPick : true; P.shield = s.shield || 0; P.bow = s.bow || 0; P.arrows = s.arrows || 0; P.iron = s.iron || 0; P.gold = s.gold || 0; P.star = s.star || 0; P.treasureSeen = !!s.treasureSeen; P.hp = maxHp();
+    P = newPlayer(); P.hearts = s.hearts; P.str = s.str; P.ore = s.ore; P.meat = s.meat; P.sword = Math.min(s.sword, C.weapon.maxSwordLevel + 2);   /* v3.8: 16 = Månsvärd, v3.10: 17 = rött stjärnsvärd */ P.armor = s.armor || 0; if (s.armorV !== 2 && P.armor > 0) P.armor = [0, 3, 6, 10, 13, 16][Math.min(5, P.armor)]; /* äldre sparningar: samma skydd i nya skalan */ P.pick = s.pick || 0; P.lamp = s.lamp || 0; P.moon = s.moon || 0; P.moonEver = !!s.moonEver; P.bolts = s.bolts || 0; P.wood = s.wood || 0; P.stone = s.stone || 0; P.bossDone = s.bossDone || 0; P.chests = s.chests || oldChests(s.chestDone || 0); P.minedMap = s.minedMap || {}; if (!s.minedMap && s.mined && s.minedLevel) P.minedMap[s.minedLevel] = s.mined; P.maxLevel = s.maxLevel || s.level; P.flax = s.flax || 0; P.hide = s.hide || 0; P.rod = s.rod || 0; P.knife = s.knife || 0; P.quiver = s.quiverV === 3 ? (s.quiver || 0) : s.quiverV === 2 ? [0, 1, 3, 5][Math.min(3, s.quiver || 0)] : (s.quiver ? 5 : 0);   /* v3.7.2: fem steg (10/20/30 pilar = steg 1/3/5) */ P.spin = s.spin || 0; P.bash = s.bash || 0; P.parrow = s.parrow || 0; P.endure = s.endure || 0; P.runSeen = !!s.runSeen; P.tips = s.tips || {}; ['spin', 'bash', 'parrow'].forEach(function (k) { if (P[k] > 0 && !P.tips[k]) P.tips[k] = 2; });   /* v3.9: krafter man redan har behöver ingen provguide */ P.arrowHead = s.arrowHead || 0; P.backSeen = !!s.backSeen; P.flaxSeen = !!s.flaxSeen; P.hasPick = s.hasPick != null ? !!s.hasPick : true; P.shield = s.shield || 0; P.bow = s.bow || 0; P.arrows = s.arrows || 0; P.iron = s.iron || 0; P.gold = s.gold || 0; P.star = s.star || 0; P.red = s.red || 0; P.redSeen = !!s.redSeen; P.treasureSeen = !!s.treasureSeen; P.hp = maxHp();
     var bossesBeaten = Math.floor((P.maxLevel - 1) / 5) + (P.bossDone === P.maxLevel && P.maxLevel % 5 === 0 ? 1 : 0);   // v3.8: äldre sparningar får skärvor för bossarna de besegrat
     P.shards = s.shards != null ? s.shards : bossesBeaten; P.moonPower = s.moonPower || 0;
     P.seen = s.seen || ['intro'].concat([1, 2, 3, 4].filter(function (w) { return w * 5 + 1 <= P.maxLevel; }).map(function (w) { return 'w' + w; }), P.maxLevel >= 26 ? ['lap1'] : [], P.maxLevel >= 51 ? ['lap2'] : []);
@@ -809,6 +812,7 @@
     fx.push({ k: 'bash', x: P.x, y: P.y, t: 0.45, life: 0.45, R: rad * 1.25 });
     fx.push({ k: 'bash', x: P.x, y: P.y, t: 0.3, life: 0.3, R: rad * 0.7 });
   }
+  function stagger(m, t) { if (!(m.stagT > t)) m.stagT = t; m.cd = Math.max(m.cd, t + 0.12); }   // v3.10: monstret vacklar bakåt och kan inte slå en stund
   function attack() {
     if (P.blocking && P.bash > 0 && P.bashCd <= 0 && state === 'play') { shieldBash(); return; }   // slag med skölden uppe = knuff
     if (P.cd > 0 && state === 'play' && !P.blocking) { P.atkBuf = 0.2; return; }   // v3.7.3: kommer ihåg trycket en kort stund
@@ -822,8 +826,9 @@
       var dot = d > 0 ? (dx * P.fx + dy * P.fy) / d : 1;
       if (dot < 0.2 && d > m.r + 14) return;      // bara framför spelaren (generös båge)
       m.hp -= dmg; m.hit = 0.12; m.pop = 0; hitAny = true;
-      var kb = C.monsters.knockback * (m.type === 'boss' ? 0.25 : 1);
+      var boss = m.type === 'boss', heavy = m.type === 'brute' || m.elite, Mc = C.monsters, kb = boss ? Mc.knockback * 0.25 : Mc.hitPush * (heavy ? Mc.heavy : 1);   // v3.10: riktig knuff
       if (d > 0) { m.kx = dx / d * kb; m.ky = dy / d * kb; }
+      if (!boss) stagger(m, Mc.stagger * (heavy ? Mc.heavy : 1));
       sparks(m.x, m.y, PAL.bolt, 6);
       floatText(m.x, m.y - m.r - 8, fmt(dmg), '#ffffff');
     });
@@ -1024,6 +1029,8 @@
     if (P.atkBuf > 0) { P.atkBuf -= dt; if (P.cd <= 0) { P.atkBuf = 0; attack(); } }   // tryck strax före att förra slaget är klart kommer ihåg
 
     // monster
+    var kDecay = Math.pow(0.85, dt * 60);
+    assignAttackers();
     mons.forEach(function (m) {
       m.hit -= dt; m.cd -= dt; m.pop += dt;
       var d = dist(m, P) || 0.01, inCave = isCave[clamp(Math.floor(m.y / TS), 0, H - 1)][clamp(Math.floor(m.x / TS), 0, W - 1)];
@@ -1033,9 +1040,19 @@
       }
       if (m.type === 'boss') { updateBoss(m, dt, d); return; }
       var range = inCave ? C.monsters.caveAggroRange : C.monsters.aggroRange;
-      if (m.type === 'spider' && !(m.stunT > 0) && spiderAI(m, dt, d)) return;
-      var vx = m.kx, vy = m.ky; m.kx *= 0.85; m.ky *= 0.85;
+      if (m.type === 'spider' && !(m.stunT > 0) && !(m.stagT > 0) && spiderAI(m, dt, d)) return;
+      var vx = m.kx, vy = m.ky; m.kx *= kDecay; m.ky *= kDecay;   /* v3.10: lika långt oavsett bildfrekvens */
       if (m.stunT > 0) { m.stunT -= dt; move(m, vx * dt, vy * dt); return; }   // v3.6: yr efter sköldstuds, glider bakåt och anfaller inte
+      if (m.stagT > 0) { m.stagT -= dt; move(m, vx * dt, vy * dt); return; }   // v3.10: vacklar efter ett vanligt slag
+      if (!m.tok && d < range && d > m.r + P.r + 4) {             // v3.10: väntar på sin tur i en ring runt gubben
+        var ringR = 92 + (m.ph % 1) * 34, sp = m.speed, rx = (P.x - m.x) / d, ry = (P.y - m.y) / d, side = m.ph > 3 ? 1 : -1;
+        if (d > ringR + 10) { vx += rx * sp * 0.85; vy += ry * sp * 0.85; }
+        else if (d < ringR - 10) { vx -= rx * sp * 0.5; vy -= ry * sp * 0.5; }
+        vx += -ry * side * sp * 0.3; vy += rx * side * sp * 0.3;
+        if (m.type === 'ghost') { m.x = clamp(m.x + vx * dt, TS * 1.5, WW - TS * 1.5); m.y = clamp(m.y + vy * dt, TS * 1.5, WH - TS * 1.5); } else move(m, vx * dt, vy * dt);
+        if (d < m.r + P.r + 6 && m.cd <= 0 && P.inv <= 0) { m.cd = C.monsters.attackCooldown; hurtPlayer(m.dmg, m.x, m.y, m); }   // går man in i den slår den ändå
+        return;
+      }
       if (d < range && d > m.r + P.r + 4) {                        // v3.8: stannar vid gubbens kant, där det fortfarande når att slå
         var s = m.speed * (m.type === 'bat' ? 1 + 0.3 * Math.sin(time * 6 + m.ph) : 1);
         vx += (P.x - m.x) / d * s; vy += (P.y - m.y) / d * s;
@@ -1060,6 +1077,9 @@
         else if (P.fish.t <= 0) { P.fish = null; say('Fisken slapp. Försök igen!'); } }
     }
     updatePrey(dt);
+    if (!P.redSeen && lapOf(level) > 0 && state === 'play') {    // v3.10: grabbens idé, kvällsljuset gör stjärnmalmen röd
+      P.redSeen = true; say(P.pick >= 4 ? 'Månens kvällsljus har gjort en del stjärnmalm röd!' : 'Månens kvällsljus har gjort en del stjärnmalm röd! Smid en stjärnhacka för att bryta den.'); save();
+    }
     if (!P.flaxSeen && level <= 3) {                            // första gången: berätta vad de blå blommorna är
       var ftx = Math.floor(P.x / TS), fty = Math.floor(P.y / TS);
       for (var fy = -2; fy <= 2 && !P.flaxSeen; fy++) for (var fxx = -2; fxx <= 2; fxx++) if (map[fty + fy] && map[fty + fy][ftx + fxx] === FLAX) { P.flaxSeen = true; say('De blå blommorna är lin! Slå på dem för att plocka. Lin blir fiskelina och koger.'); break; }
@@ -1085,8 +1105,8 @@
         var m = mons[ai]; if (m.hidden || m.hp <= 0) continue;
         if (Math.hypot(m.x - a.x, m.y - a.y) < m.r + (a.power ? 8 : 4)) {
           if (a.hits && a.hits.indexOf(m) >= 0) continue;        // kraftpilen träffar varje monster en gång
-          var l2 = Math.hypot(a.vx, a.vy) || 1, kb = C.monsters.knockback * 0.4 * (m.type === 'boss' ? 0.25 : 1);
-          m.hp -= a.dmg; m.hit = 0.12; m.pop = 0; m.kx = a.vx / l2 * kb; m.ky = a.vy / l2 * kb;
+          var Mc = C.monsters, boss = m.type === 'boss', heavy = m.type === 'brute' || m.elite, l2 = Math.hypot(a.vx, a.vy) || 1, kb = boss ? Mc.knockback * 0.1 : Mc.hitPush * Mc.arrowPush * (heavy ? Mc.heavy : 1);   // v3.10: pilar knuffar lite
+          m.hp -= a.dmg; m.hit = 0.12; m.pop = 0; m.kx = a.vx / l2 * kb; m.ky = a.vy / l2 * kb; if (!boss) stagger(m, Mc.stagger * 0.5);
           sparks(m.x, m.y, PAL.bolt, 5); floatText(m.x, m.y - m.r - 8, fmt(a.dmg), '#ffffff'); sfxFile('traff', 'hit', 1.2);
           if (a.power) { sparks(m.x, m.y, '#ecd2ff', 12); fx.push({ k: 'pwr', x: m.x, y: m.y, t: 0.25, life: 0.25, R: 26 }); freeze(0.04); addTrauma(0.2); }   // v3.7.2: ljusutbrott vid varje träff
           if (a.power && a.pierce > 1) { a.pierce--; a.hits.push(m); continue; }
@@ -1283,12 +1303,23 @@
         var k = i % 2 ? 'bat' : 'slime', md = C.monsters[k], a = i * 2.1 + 0.5;
         var x = m.x + Math.cos(a) * 44, y = m.y + Math.sin(a) * 44;
         if (blockedAt(x, y, md.radius)) { x = m.x; y = m.y; }
-        var hp = (md.hpBase + md.hpPerLevel * level * 0.6) * Df.mHp;
-        mons.push({ type: k, x: x, y: y, r: md.radius, hp: hp, maxHp: hp, dmg: (md.dmgBase + md.dmgPerLevel * level * 0.6) * Df.mDmg,
+        var hp = (md.hpBase + md.hpPerLevel * growN(level) * 0.6) * Df.mHp;
+        mons.push({ type: k, x: x, y: y, r: md.radius, hp: hp, maxHp: hp, dmg: (md.dmgBase + md.dmgPerLevel * growN(level) * 0.6) * Df.mDmg,
           speed: Math.min(md.maxSpeed, md.speed + md.speedPerLevel * level), cd: 0.5, kx: 0, ky: 0, hit: 0, pop: 0, ph: Math.random() * 6 });
         quota++; sparks(x, y, '#c9bfff', 12);
       }
     }
+  }
+  function assignAttackers() {                                  // v3.10: högst DF().attackers monster anfaller samtidigt, de andra väntar i en ring
+    var N = DF().attackers || 6, L = [];
+    mons.forEach(function (m) {
+      m.tok = true; if (m.type === 'boss' || m.type === 'spider' || m.hidden) return;
+      var d = dist(m, P), inCave = isCave[clamp(Math.floor(m.y / TS), 0, H - 1)][clamp(Math.floor(m.x / TS), 0, W - 1)];
+      if (d < (inCave ? C.monsters.caveAggroRange : C.monsters.aggroRange)) L.push({ m: m, k: d - (m.hadTok ? 30 : 0) });
+    });
+    if (L.length <= N) { L.forEach(function (o) { o.m.hadTok = true; }); return; }
+    L.sort(function (a, b) { return a.k - b.k; });
+    L.forEach(function (o, i) { o.m.tok = i < N; o.m.hadTok = o.m.tok; });
   }
   function separateMonsters() {                                 // v3.8: monstren går inte in i gubben eller i varandra, så att man ser dem
     function nudge(m, dx, dy) { if (m.type === 'ghost') { m.x += dx; m.y += dy; } else move(m, dx, dy); }
@@ -1324,7 +1355,7 @@
     say(P.shards === 2 * C.moonPower.perLap ? 'Tio skärvor. Månen är nästan hel, men något väntar längre fram.' : 'Väktaren föll! Du fick en månskärva (' + lapN + ' av ' + C.moonPower.perLap + ').');
     if (P.shards >= C.moonPower.perLap && !P.moonPower) moonDelay = C.moonPower.delay;   // fem skärvor: Månkraften strax
     function drop(t, x, y) { if (blockedAt(x, y, 4)) { x = m.x; y = m.y; } items.push({ t: t, x: x, y: y }); }
-    for (var i = 0; i < C.boss.rewardOre; i++) { var a = i / C.boss.rewardOre * 6.283; drop('ore', m.x + Math.cos(a) * 26, m.y + Math.sin(a) * 26); items[items.length - 1].k = Math.min(3, Math.floor((level - 1) / 5) % 5 + (i % 2) + lapOf(level)); }
+    for (var i = 0; i < C.boss.rewardOre; i++) { var a = i / C.boss.rewardOre * 6.283; drop('ore', m.x + Math.cos(a) * 26, m.y + Math.sin(a) * 26); items[items.length - 1].k = lapOf(level) > 0 ? 3 + (i % 2) : Math.min(3, Math.floor((level - 1) / 5) % 5 + (i % 2)); }   // v3.10: kvällens bossar ger stjärnmalm och röd stjärnmalm
     drop('heart', m.x - 10, m.y); drop('crystal', m.x + 10, m.y); drop('moon', m.x, m.y + 14);
   }
   function spiderAI(m, dt, d) {                               // håller avstånd och skjuter nät
@@ -1403,7 +1434,7 @@
 
   function die() {
     state = 'dead'; deadAt = performance.now();
-    var kp = DF().keep; P.ore = Math.floor(P.ore * kp); P.iron = Math.floor(P.iron * kp); P.gold = Math.floor(P.gold * kp); P.star = Math.floor(P.star * kp); P.wood = Math.floor(P.wood * kp); P.stone = Math.floor(P.stone * kp); save();
+    var kp = DF().keep; P.ore = Math.floor(P.ore * kp); P.iron = Math.floor(P.iron * kp); P.gold = Math.floor(P.gold * kp); P.star = Math.floor(P.star * kp); P.red = Math.floor(P.red * kp); P.wood = Math.floor(P.wood * kp); P.stone = Math.floor(P.stone * kp); save();
     addTrauma(1); sparks(P.x, P.y, '#ffffff', 26); sfx('death');
   }
 
@@ -1857,7 +1888,8 @@
     if (l <= 8) return { col: '#c9d0da', edge: '#ffffff', glow: l >= 8 ? 'rgba(210,225,255,0.18)' : null };
     if (l <= 11) return { col: '#f0c94a', edge: '#fff1a8', glow: 'rgba(255,225,77,0.25)' };
     if (l <= 15) return { col: '#6ab8ff', edge: '#e6f5ff', glow: 'rgba(120,190,255,0.35)', star: true };
-    return { col: '#e4ecff', edge: '#ffffff', glow: 'rgba(205,225,255,0.5)', star: true };   // v3.8: Månsvärd
+    if (l <= 16) return { col: '#e4ecff', edge: '#ffffff', glow: 'rgba(205,225,255,0.5)', star: true };   // v3.8: Månsvärd
+    return { col: '#ff5a4a', edge: '#ffd9d2', glow: 'rgba(255,90,70,0.5)', star: true };   // v3.10: rött stjärnsvärd
   }
   function drawWeapon(hx, hy, ang, a) {
     var ca = Math.cos(ang), sa = Math.sin(ang), L = a.len;
@@ -1893,9 +1925,9 @@
 
   // Rustningen växer: 1 bröstplåt, 2 axelskydd, 3 hjälm, 4 blått stål med plym, 5 guld som glimmar
   // Rustningen har fyra delar (0 bröstplåt, 1 hjälm, 2 axelskydd, 3 benskydd) som byggs och byts en i taget.
-  var ARMOR_MAT = [{ col: '#e0763a', dark: '#7a3414' }, { col: '#c9d0da', dark: '#545c6a' }, { col: '#f0c94a', dark: '#a8781f' }, { col: '#6ab8ff', dark: '#2a5aa0' }, { col: '#e4ecff', dark: '#5d6fa8' }];   // v3.8: månsilver
+  var ARMOR_MAT = [{ col: '#e0763a', dark: '#7a3414' }, { col: '#c9d0da', dark: '#545c6a' }, { col: '#f0c94a', dark: '#a8781f' }, { col: '#6ab8ff', dark: '#2a5aa0' }, { col: '#e4ecff', dark: '#5d6fa8' }, { col: '#ff5a4a', dark: '#8a1f1a' }];   // v3.8: månsilver
   var ARMOR_PART = ['Bröstplåt', 'Hjälm', 'Axelskydd', 'Benskydd'];
-  function armorPartTier(p, a) { a = a == null ? P.armor : a; if (a > 16) return 4; return a < p + 1 ? -1 : Math.min(3, Math.floor((a - p - 1) / 4)); }   // v3.8: 17 = Månrustning
+  function armorPartTier(p, a) { a = a == null ? P.armor : a; if (a > 17) return 5; if (a > 16) return 4; return a < p + 1 ? -1 : Math.min(3, Math.floor((a - p - 1) / 4)); }   // v3.8: 17 = Månrustning
   function drawArmor() {
     var a = P.armor; if (a <= 0) return;
     var bob = P.moving ? Math.abs(Math.cos(P.walk)) * 1.2 : 0, lgw = P.moving ? Math.sin(P.walk) * 5 : 0, x = P.x, y = P.y - bob, M, s;
@@ -1968,9 +2000,9 @@
     g.restore();
   }
   // Båge: ang = skjutriktning, L = halva längden, pull 0-1 drar strängen bakåt, nocked = pil på strängen.
-  var BOW_COL = [null, { limb: '#a8743c', dark: '#5e3b18' }, { limb: '#c9d0da', dark: '#545c6a' }, { limb: '#f0c94a', dark: '#a8781f' }, { limb: '#e4ecff', dark: '#5d6fa8' }];   // v3.8: Månbåge
+  var BOW_COL = [null, { limb: '#a8743c', dark: '#5e3b18' }, { limb: '#c9d0da', dark: '#545c6a' }, { limb: '#f0c94a', dark: '#a8781f' }, { limb: '#e4ecff', dark: '#5d6fa8' }, { limb: '#ff5a4a', dark: '#8a1f1a' }];   // v3.8: Månbåge, v3.10: röd stjärnbåge
   function drawBowShape(cx, cy, ang, L, tier, pull, nocked) {
-    var B = BOW_COL[Math.max(1, Math.min(4, tier))], dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx, back = L * 0.42;
+    var B = BOW_COL[Math.max(1, Math.min(5, tier))], dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx, back = L * 0.42;
     var t1x = cx + px * L - dx * back, t1y = cy + py * L - dy * back, t2x = cx - px * L - dx * back, t2y = cy - py * L - dy * back;
     var nx = cx - dx * (back + pull * 5), ny = cy - dy * (back + pull * 5);
     g.lineCap = 'round'; g.lineJoin = 'round';
@@ -2153,12 +2185,17 @@
     } else if (dc === 'frost') {                                 // Snölandet: iskristaller ovanpå och vit kant
       g.fillStyle = 'rgba(255,255,255,0.95)'; g.strokeStyle = 'rgba(120,180,220,0.9)'; g.lineWidth = 0.8;
       [-5, 0, 5].forEach(function (dx, j) { var h = j === 1 ? 7 : 5; g.beginPath(); g.moveTo(m.x + dx - 2.2, top + 2); g.lineTo(m.x + dx, top + 2 - h); g.lineTo(m.x + dx + 2.2, top + 2); g.closePath(); g.fill(); g.stroke(); });
-    } else if (dc === 'magma') {                                 // Lavalandet: glöd och glödande sprickor
+    } else if (dc === 'magma') {                                 // Lavalandet: glöd, och en liten eldflamma på huvudet (v3.10: förut sprickor som täckte ögonen)
       g.save(); g.globalCompositeOperation = 'lighter'; glow(m.x, m.y, m.r * 1.7, '255,110,40', 0.28 + 0.08 * Math.sin(time * 4 + m.ph)); g.restore();
-      if (t === 'ghost') return;
-      g.strokeStyle = 'rgba(255,190,60,' + (0.75 + 0.25 * Math.sin(time * 5 + m.ph)) + ')'; g.lineWidth = 1.4; g.lineCap = 'round'; g.beginPath();
-      g.moveTo(m.x - m.r * 0.5, m.y - 1); g.lineTo(m.x - m.r * 0.15, m.y + 3); g.lineTo(m.x - m.r * 0.3, m.y + m.r * 0.5);
-      g.moveTo(m.x + m.r * 0.45, m.y - 3); g.lineTo(m.x + m.r * 0.2, m.y + 2); g.stroke();
+      if (t !== 'slime' && t !== 'brute') return;
+      var fl = Math.sin(time * 9 + m.ph), big = t === 'brute', h = (big ? 10 : 8) + fl * 1.6, w = big ? 4.6 : 3.8, fx = m.x + Math.sin(time * 6 + m.ph) * 0.8, fy = top + 2;
+      g.save(); g.globalCompositeOperation = 'lighter'; glow(fx, fy - h * 0.5, h * 1.3, '255,140,40', 0.4); g.restore();
+      [[1, '#ff5a1a'], [0.68, '#ffa630'], [0.38, '#fff0a0']].forEach(function (q) {   // tre lager: röd, orange, ljusgul kärna
+        var s = q[0]; g.fillStyle = q[1]; g.beginPath(); g.moveTo(fx - w * s, fy);
+        g.quadraticCurveTo(fx - w * s, fy - h * s * 0.55, fx + fl * 0.9 * s, fy - h * s);
+        g.quadraticCurveTo(fx + w * s, fy - h * s * 0.55, fx + w * s, fy);
+        g.quadraticCurveTo(fx, fy + w * s * 0.7, fx - w * s, fy); g.closePath(); g.fill();
+      });
     }
   }
   function drawMonsters() {
@@ -2408,7 +2445,7 @@
         g.restore(); g.save(); g.translate(a.x, a.y); g.scale(1.5, 1.5); g.translate(-a.x, -a.y);
       }
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x - ux * 12, a.y - uy * 12); g.lineTo(a.x, a.y); g.stroke();
-      g.fillStyle = ['#9a9ea6', '#e0763a', '#c9d0da', '#f0c94a', '#6ab8ff'][a.head || 0]; g.beginPath(); g.moveTo(a.x + ux * 4, a.y + uy * 4); g.lineTo(a.x - uy * 2.5, a.y + ux * 2.5); g.lineTo(a.x + uy * 2.5, a.y - ux * 2.5); g.closePath(); g.fill();
+      g.fillStyle = ['#9a9ea6', '#e0763a', '#c9d0da', '#f0c94a', '#6ab8ff', '#e4ecff', '#ff5a4a'][a.head || 0]; g.beginPath(); g.moveTo(a.x + ux * 4, a.y + uy * 4); g.lineTo(a.x - uy * 2.5, a.y + ux * 2.5); g.lineTo(a.x + uy * 2.5, a.y - ux * 2.5); g.closePath(); g.fill();
       g.strokeStyle = '#f4f4f4'; g.lineWidth = 1.2; g.beginPath();
       g.moveTo(a.x - ux * 12, a.y - uy * 12); g.lineTo(a.x - ux * 15 - uy * 3, a.y - uy * 15 + ux * 3);
       g.moveTo(a.x - ux * 12, a.y - uy * 12); g.lineTo(a.x - ux * 15 + uy * 3, a.y - uy * 15 - ux * 3); g.stroke();
@@ -2747,7 +2784,7 @@
     if (P.moonEver || P.moon > 0) stats.splice(2, 0, [function (x, y) { moonShape(x, y, 0.62); }, String(P.moon)]);
     stats.splice(0, 0, [function (x, y) { g.save(); g.translate(x, y); g.scale(0.55, 0.55); iconBolt(); g.restore(); }, P.bolts + '/' + C.boltPower.max, touchMode ? null : KS('bolt')]);
     var metStats = [];                                           // metaller som du har eller kan bryta
-    for (var mt = 0; mt < 4; mt++) if (metalAmt(mt) > 0 || mt <= P.pick) (function (q) { metStats.push([function (x, y) { iconMetal(x, y, q); }, String(metalAmt(q))]); })(mt);
+    for (var mt = 0; mt < MET.length; mt++) if (metalAmt(mt) > 0 || mt <= P.pick) (function (q) { metStats.push([function (x, y) { iconMetal(x, y, q); }, String(metalAmt(q))]); })(mt);
     stats.splice.apply(stats, [3, 0].concat(metStats));
     if (P.bow > 0) stats.splice(1, 0, [iconArrowSmall, String(P.arrows), touchMode ? null : KS('bow')]);   // pilar
     if (P.shards > 0) stats.push([function (x, y) { moonDisc(x, y, 8.5, Math.min(10, P.shards)); }, (P.shards > C.moonPower.perLap ? Math.min(C.moonPower.perLap, P.shards - C.moonPower.perLap) : P.shards) + '/' + C.moonPower.perLap]);   // v3.8: månskärvor i det här varvet
@@ -2976,7 +3013,7 @@
     stick(0, 0, 0.8, -0.6, 0, { sword: true, len: 26, col: '#ffe14d', glow: 'rgba(255,225,77,0.3)' }, time * 3, false);
     g.restore();
     chalkTitle('Malm & Monster', cx, 194, 56);
-    g.font = 'bold 15px ' + TXT; g.fillStyle = PAL.bolt; g.fillText('Mines & Monsters, version 3.9', cx, 232);
+    g.font = 'bold 15px ' + TXT; g.fillStyle = PAL.bolt; g.fillText('Mines & Monsters, version 3.10', cx, 232);
     for (i = 0; i < SLOT_N; i++) {                              // tre sparplatser
       var c = cardRect(i), s = slots[i], del = confirmDel.i === i && time < confirmDel.until, pick = newPick === i;
       tag(c.x, c.y, c.w, c.h);
@@ -3102,7 +3139,7 @@
     g.beginPath(); g.moveTo(4, -16); g.lineTo(-8, 2); g.lineTo(-1, 2); g.lineTo(-5, 16); g.lineTo(9, -4); g.lineTo(2, -4); g.lineTo(6, -16); g.closePath();
     g.fillStyle = PAL.bolt; g.fill(); g.strokeStyle = '#7a5a10'; g.lineWidth = 1.5; g.stroke();
   }
-  function iconShieldRound() { drawShieldShape(0, 0, 1.5, Math.max(0, Math.min(4, P.shield > 0 ? P.shield - 1 : 0)), false); }
+  function iconShieldRound() { drawShieldShape(0, 0, 1.5, Math.max(0, Math.min(5, P.shield > 0 ? P.shield - 1 : 0)), false); }
   function iconBow() { drawBowShape(5, 0, 0, 15, Math.max(1, P.bow || 1), 0.6, true); }
   function iconArrows() {
     for (var i = -1; i <= 1; i++) {
@@ -3445,7 +3482,7 @@
   function tabX(i) { return 480 - (TABS.length * TAB_W + (TABS.length - 1) * 12) / 2 + i * (TAB_W + 12); }
   function recipe(k, lvl) {                                      // v3.6: metallen kostar mer på Medel och Svår (costMul, tal eller lista per metall)
     var c = baseRecipe(k, lvl), m = DF().costMul || 1;
-    if (c && c.metal != null && m.length) m = m[c.metal];        // en faktor per metall: koppar, järn, guld, stjärnmalm
+    if (c && c.metal != null && m.length) m = m[c.metal] != null ? m[c.metal] : 1;   // en faktor per metall: koppar, järn, guld, stjärnmalm, röd
     if (!c || c.metal == null || m === 1) return c;
     var o = {}; for (var q in c) o[q] = c[q]; o.n = Math.round(c.n * m); return o;
   }
@@ -3466,26 +3503,27 @@
     return Cc.lantern[lvl];                                       // v3.6: lyktan kostar metall, månsten blir kraft
   }
   var QUIVER_NAME = ['Större koger', 'Läderkoger', 'Förstärkt koger', 'Koger med kopparband', 'Stort koger med järnband'];   // v3.7.2: fem steg
-  function swordName(l) { return l <= 2 ? 'Stensvärd' : l <= 5 ? 'Kopparsvärd' : l <= 8 ? 'Järnsvärd' : l <= 11 ? 'Guldsvärd' : l <= 15 ? 'Stjärnsvärd' : 'Månsvärd'; }
+  function swordName(l) { return l <= 2 ? 'Stensvärd' : l <= 5 ? 'Kopparsvärd' : l <= 8 ? 'Järnsvärd' : l <= 11 ? 'Guldsvärd' : l <= 15 ? 'Stjärnsvärd' : l <= 16 ? 'Månsvärd' : 'Rött stjärnsvärd'; }
   function U2() { return C.upgrades; }
-  var BOW_NAME = ['Träbåge', 'Järnbåge', 'Guldbåge', 'Månbåge'];
+  var BOW_NAME = ['Träbåge', 'Järnbåge', 'Guldbåge', 'Månbåge', 'Röd stjärnbåge'];
   function moonBase() { return { sword: C.weapon.maxSwordLevel, armor: C.upgrades.armor.max, shield: 4, bow: 3, head: 4, lamp: C.upgrades.lantern.max }; }   // v3.8: högsta nivån utan Månkraften
+  var RED_TIER = { sword: 1, armor: 1, shield: 1, bow: 1, head: 1 };   // v3.10: får en röd nivå efter månnivån (inte lyktan)
   function cap(s2) { return s2.charAt(0).toUpperCase() + s2.slice(1); }
   function allRows() {
     var U = C.upgrades, rows = [
-      { tab: 0, k: 'sword', name: swordName(Math.min(P.sword + 1, C.weapon.maxSwordLevel + 1)), lvl: P.sword, max: C.weapon.maxSwordLevel, desc: 'Mer skada mot monstren', icon: iconSwordBig },
-      { tab: 0, k: 'armor', name: P.armor < U.armor.max ? ARMOR_PART[P.armor % 4] + ' av ' + MET[Math.floor(P.armor / 4)].name : 'Månrustning', lvl: P.armor, max: U.armor.max,
-        desc: P.armor < U.armor.max ? (P.armor < 4 ? 'Ny del till rustningen' : 'Byter ut ' + ARMOR_PART[P.armor % 4].toLowerCase() + ' av ' + MET[Math.floor(P.armor / 4) - 1].name) + ', mindre skada' : P.armor === U.armor.max ? 'Månsilver, mindre skada' : 'Rustningen lyser av månsilver', icon: iconShield },
-      { tab: 0, k: 'shield', name: P.shield < 5 ? 'Sköld av ' + MET[P.shield].name : 'Månsköld', lvl: P.shield, max: 4,
-        desc: P.shield < 5 ? 'Håll in: stoppar ' + Math.round(C.shield.block[P.shield + 1] * 100) + ' % framifrån' : 'Stoppar ' + Math.round(C.shield.block[5] * 100) + ' % framifrån', icon: iconShieldRound },
-      { tab: 0, k: 'bow', name: P.bow < 4 ? BOW_NAME[P.bow] : 'Månbåge', lvl: P.bow, max: 3,
+      { tab: 0, k: 'sword', name: swordName(Math.min(P.sword + 1, C.weapon.maxSwordLevel + 2)), lvl: P.sword, max: C.weapon.maxSwordLevel, desc: 'Mer skada mot monstren', icon: iconSwordBig },
+      { tab: 0, k: 'armor', name: P.armor < U.armor.max ? ARMOR_PART[P.armor % 4] + ' av ' + MET[Math.floor(P.armor / 4)].name : P.armor === U.armor.max ? 'Månrustning' : 'Röd stjärnrustning', lvl: P.armor, max: U.armor.max,
+        desc: P.armor < U.armor.max ? (P.armor < 4 ? 'Ny del till rustningen' : 'Byter ut ' + ARMOR_PART[P.armor % 4].toLowerCase() + ' av ' + MET[Math.floor(P.armor / 4) - 1].name) + ', mindre skada' : P.armor === U.armor.max ? 'Månsilver, mindre skada' : P.armor === U.armor.max + 1 ? 'Röd stjärnmalm, ännu mindre skada' : 'Rustningen glöder av röd stjärnmalm', icon: iconShield },
+      { tab: 0, k: 'shield', name: P.shield === 4 ? 'Månsköld' : 'Sköld av ' + GEAR_MET[Math.min(5, P.shield)], lvl: P.shield, max: 4,
+        desc: P.shield < 6 ? 'Håll in: stoppar ' + Math.round(C.shield.block[P.shield + 1] * 100) + ' % framifrån' : 'Stoppar ' + Math.round(C.shield.block[6] * 100) + ' % framifrån', icon: iconShieldRound },
+      { tab: 0, k: 'bow', name: BOW_NAME[Math.min(4, P.bow)], lvl: P.bow, max: 3,
         desc: P.bow === 0 ? 'Skjut pilar på avstånd, siktar själv' : 'Längre räckvidd och mer skada', icon: iconBow },
-      { tab: 0, k: 'head', name: P.arrowHead < 5 ? 'Pilspetsar av ' + MET[P.arrowHead].name : 'Pilspetsar av månsilver', lvl: P.arrowHead, max: 4,
-        desc: 'Alla dina pilar gör mer skada' + (P.bow ? ': ' + fmt(arrowDamage()) + (P.arrowHead < 5 ? ' blir ' + fmt(Math.max(C.bow.headDmg[P.arrowHead + 1] * C.bow.bowMul[P.bow], damage() * C.bow.dmgMul[P.bow])) : '') : ''), icon: iconArrows },
-      { tab: 0, k: 'arrows', name: 'Pilar med ' + (P.arrowHead ? MET[P.arrowHead - 1].name : 'sten') + 'spets (+' + C.bow.arrowsPerCraft + ')', lvl: P.arrows, max: maxArrows(),
+      { tab: 0, k: 'head', name: 'Pilspetsar av ' + GEAR_MET[Math.min(5, P.arrowHead)], lvl: P.arrowHead, max: 4,
+        desc: 'Alla dina pilar gör mer skada' + (P.bow ? ': ' + fmt(arrowDamage()) + (P.arrowHead < 6 ? ' blir ' + fmt(Math.max(C.bow.headDmg[P.arrowHead + 1] * C.bow.bowMul[P.bow], damage() * C.bow.dmgMul[P.bow])) : '') : ''), icon: iconArrows },
+      { tab: 0, k: 'arrows', name: 'Pilar med ' + (P.arrowHead ? GEAR_MET[P.arrowHead - 1] : 'sten') + 'spets (+' + C.bow.arrowsPerCraft + ')', lvl: P.arrows, max: maxArrows(),
         desc: P.bow ? 'Trä och sten. Skada ' + fmt(arrowDamage()) + ' (spetsen ovan)' : 'Kräver en pilbåge', icon: iconArrows },
-      { tab: 1, k: 'pick', name: !P.hasPick ? 'Stenhacka' : P.pick < 3 ? cap(PICK_NAME[P.pick + 1]) : 'Guldhacka', lvl: P.hasPick ? P.pick + 1 : 0, max: 4,
-        desc: !P.hasPick ? 'Behövs för att bryta koppar' : P.pick < 3 ? 'Kan bryta ' + MET[P.pick + 1].name : 'Bryter all malm', icon: iconPick },
+      { tab: 1, k: 'pick', name: !P.hasPick ? 'Stenhacka' : cap(PICK_NAME[Math.min(4, P.pick + 1)]), lvl: P.hasPick ? P.pick + 1 : 0, max: 5,
+        desc: !P.hasPick ? 'Behövs för att bryta koppar' : P.pick < 4 ? 'Kan bryta ' + MET[P.pick + 1].name + (P.pick === 3 ? ' (finns från kvällen, nivå 26)' : '') : 'Bryter all malm', icon: iconPick },
       { tab: 1, k: 'lamp', name: P.lamp < U.lantern.max ? 'Lykta' : 'Månlykta', lvl: P.lamp, max: U.lantern.max, desc: P.lamp === 0 ? 'Mer ljus i grottorna' : 'Starkare ljus i grottorna och på natten', icon: iconLamp },
       { tab: 1, k: 'rod', name: 'Fiskespö', lvl: P.rod, max: 1, desc: 'Fiska vid dammar. En fisk räknas som mat.', icon: iconRod },
       { tab: 1, k: 'knife', name: 'Jaktkniv', lvl: P.knife, max: 1, desc: 'Flå djur som du fångat. Ger kött och ibland skinn.', icon: iconKnife },
@@ -3503,7 +3541,7 @@
     var MB = moonBase();                                          // v3.8: Månkraften ger en nivå till; utan den visas vad som väntar
     rows.forEach(function (r) {
       if (MB[r.k] == null) return;
-      if (P.moonPower) r.max = MB[r.k] + 1;
+      if (P.moonPower) r.max = MB[r.k] + 1 + (RED_TIER[r.k] || 0);
       else if (r.lvl >= MB[r.k]) { r.moonLock = true; r.desc = 'Nästa nivå kräver Månkraften (fem månskärvor)'; }
     });
     rows.forEach(function (r) { r.cost = r.lvl < r.max ? recipe(r.k, r.lvl + 1) : null; });
@@ -3563,15 +3601,15 @@
     if (!r.cost) { sfx('deny'); say(r.k === 'arrows' ? 'Kogret är fullt. Gör ett större koger under Verktyg.' : r.max === 1 ? 'Du har redan ' + r.name.toLowerCase() + '.' : r.name + ' är redan på högsta nivån'); return; }
     if (!canAfford(r.cost)) { sfx('deny'); say('Behöver ' + missingText(r.cost) + ' till'); return; }
     pay(r.cost);
-    if (r.k === 'sword') { P.sword++; say(P.sword === 1 ? 'Du gjorde ett stensvärd!' : P.sword > C.weapon.maxSwordLevel ? 'Månsvärd! Klingan lyser som månen.' : swordName(P.sword) + ', nivå ' + P.sword); }
-    else if (r.k === 'armor' && P.armor >= U2().armor.max) { P.armor++; say('Månrustning! Månsilver täcker hela rustningen.'); }
+    if (r.k === 'sword') { P.sword++; say(P.sword === 1 ? 'Du gjorde ett stensvärd!' : P.sword > C.weapon.maxSwordLevel + 1 ? 'Rött stjärnsvärd! Klingan glöder som kvällsmånen.' : P.sword > C.weapon.maxSwordLevel ? 'Månsvärd! Klingan lyser som månen.' : swordName(P.sword) + ', nivå ' + P.sword); }
+    else if (r.k === 'armor' && P.armor >= U2().armor.max) { P.armor++; say(P.armor > U2().armor.max + 1 ? 'Röd stjärnrustning! Den glöder i kvällsljuset.' : 'Månrustning! Månsilver täcker hela rustningen.'); }
     else if (r.k === 'armor') { var ap = (P.armor) % 4, am = Math.floor(P.armor / 4); P.armor++; say(ARMOR_PART[ap] + ' av ' + MET[am].name + '! Rustningen är nu nivå ' + P.armor + ' av 16.'); }
     else if (r.k === 'pick') { if (!P.hasPick) { P.hasPick = true; say('Du gjorde en stenhacka! Nu kan du bryta koppar.'); } else { P.pick++; say('Ny ' + PICK_NAME[P.pick] + '! Nu kan du bryta ' + MET[P.pick].name + '.'); } }
     else if (r.k === 'lamp') { P.lamp++; say(P.lamp > U2().lantern.max ? 'Månlykta! Den lyser med månens ljus.' : 'Lyktan är nu nivå ' + P.lamp); }
-    else if (r.k === 'shield') { P.shield++; say('Ny sköld av ' + MET[P.shield - 1].name + '! Håll in ' + (touchMode ? 'Sköld' : KN2('shield')) + ' för att parera.'); }
+    else if (r.k === 'shield') { P.shield++; say((P.shield === 5 ? 'Månsköld' : 'Ny sköld av ' + GEAR_MET[P.shield - 1]) + '! Håll in ' + (touchMode ? 'Sköld' : KN2('shield')) + ' för att parera.'); }
     else if (r.k === 'bow') { P.bow++; if (P.bow === 1) P.arrows = Math.max(P.arrows, Math.min(5, maxArrows())); say(BOW_NAME[P.bow - 1] + '! ' + (touchMode ? 'Tryck Skjut' : 'Tryck ' + KN('bow')) + ' för att skjuta.'); }
     else if (r.k === 'arrows') { var a0 = P.arrows; P.arrows = Math.max(a0, Math.min(maxArrows(), a0 + C.bow.arrowsPerCraft)); say('+' + (P.arrows - a0) + ' pilar (du har ' + P.arrows + ' av ' + maxArrows() + ')'); }
-    else if (r.k === 'head') { P.arrowHead++; say('Pilspetsar av ' + MET[P.arrowHead - 1].name + '! Pilarna gör nu ' + fmt(arrowDamage()) + ' i skada.'); }
+    else if (r.k === 'head') { P.arrowHead++; say('Pilspetsar av ' + GEAR_MET[P.arrowHead - 1] + '! Pilarna gör nu ' + fmt(arrowDamage()) + ' i skada.'); }
     else if (r.k === 'rod') { P.rod = 1; say('Ett fiskespö! Ställ dig vid en damm och tryck ' + (touchMode ? 'Fiska' : KN('use')) + '.'); }
     else if (r.k === 'knife') { P.knife = 1; say('En jaktkniv! Fånga ett djur och tryck ' + (touchMode ? 'Flå' : KN('use')) + ' för att flå det.'); }
     else if (r.k === 'endure') { P.endure++; P.stamina = C.powers.endure.stamina[P.endure]; say('Uthållighet nivå ' + P.endure + '! Nu orkar du springa ' + fmt(P.stamina) + ' sekunder.'); }
@@ -3591,7 +3629,7 @@
   }
   function iconShield() {
     g.beginPath(); g.moveTo(0, -14); g.lineTo(12, -9); g.quadraticCurveTo(11, 8, 0, 15); g.quadraticCurveTo(-11, 8, -12, -9); g.closePath();
-    g.fillStyle = ARMOR_MAT[Math.min(3, Math.floor(P.armor / 4))].col; g.fill(); g.strokeStyle = 'rgba(10,15,30,0.8)'; g.lineWidth = 1.6; g.stroke();   // färgen på nästa del
+    g.fillStyle = ARMOR_MAT[P.armor >= 17 ? 5 : P.armor >= 16 ? 4 : Math.min(3, Math.floor(P.armor / 4))].col; g.fill(); g.strokeStyle = 'rgba(10,15,30,0.8)'; g.lineWidth = 1.6; g.stroke();   // färgen på nästa del
     g.fillStyle = '#d9b24a'; g.fillRect(-1.5, -9, 3, 18); g.fillRect(-7, -2, 14, 3);
   }
   function iconPick() {
@@ -3609,7 +3647,7 @@
     chalkTitle('Smedjan', LW / 2, 54, 40);
     g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = PAL.gold;
     var inv = ['trä ' + P.wood, 'sten ' + P.stone];
-    for (var mt2 = 0; mt2 < 4; mt2++) if (metalAmt(mt2) > 0 || mt2 <= P.pick) inv.push(MET[mt2].name + ' ' + metalAmt(mt2));
+    for (var mt2 = 0; mt2 < MET.length; mt2++) if (metalAmt(mt2) > 0 || mt2 <= P.pick) inv.push(MET[mt2].name + ' ' + metalAmt(mt2));
     if (P.flax > 0 || P.rod) inv.push('lin ' + P.flax); if (P.hide > 0) inv.push('skinn ' + P.hide);
     if (P.moonEver || P.moon > 0) inv.push('månsten ' + P.moon);
     g.font = 'bold 16px ' + TXT; g.fillText('Du har: ' + inv.join(', '), LW / 2, 94);
