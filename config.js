@@ -68,7 +68,7 @@ const CONFIG = {
 
   // Boss var femte nivå (v2.2). hp/dmg = bas + perNivå * nivå
   boss: { every: 5, hpBase: 30, hpPerLevel: 7, dmgBase: 7, dmgPerLevel: 1.1, speed: 48, chargeSpeed: 270, radius: 22,
-          slamRadius: 120, minionsAtHalf: 3, rewardOre: 6 },
+          slamRadius: 120, minionsAtHalf: 3, rewardOre: 6, smashStun: 0.9 },   // v3.10.1: rusar bossen in i ett träd/sten krossas det, rusningen tar slut och bossen är yr smashStun s (kanten: 1,4 s)
 
   // Spindelns nät (v2.2)
   spider: { shotSpeed: 170, shotCooldown: 2.2, range: 230, slowTime: 1.6, slowFactor: 0.5, shotDamage: 1 },

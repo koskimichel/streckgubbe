@@ -283,7 +283,9 @@
       if (m.fireT <= 0) { m.fireT = m.ai === 'charge' ? 0.08 : 0.35; fx.push({ k: 'fire', x: m.x, y: m.y + m.r * 0.6, t: 3, life: 3, dmg: m.dmg * 0.3 }); }
     }
     if (m.ai === 'walk') {
-      move(m, ((P.x - m.x) / d * sp + kx) * dt, ((P.y - m.y) / d * sp + ky) * dt);
+      var wx = ((P.x - m.x) / d * sp + kx) * dt, wy = ((P.y - m.y) / d * sp + ky) * dt, wx0 = m.x, wy0 = m.y;
+      bossSmash(m, wx, wy); move(m, wx, wy);                      // v3.10.1: bossen krossar träd, sten och malm i vägen
+      if (m.x === wx0 && m.y === wy0 && d > m.r + P.r + 6) move(m, -(P.y - m.y) / d * sp * dt, (P.x - m.x) / d * sp * dt);   // mot kanten eller vatten: glid åt sidan
       if (m.aiT <= 0 && d < 400) {                                // välj anfall, alltid med varning först
         var opts = ['windCharge', 'windSlam'];
         if (m.phase2) opts.push('windRain');
@@ -298,10 +300,11 @@
       if (m.aiT <= 0) { m.ai = 'charge'; m.aiT = 0.65; sfx('charge'); }
     } else if (m.ai === 'charge') {
       var cs = B.chargeSpeed * (m.phase2 ? 1.15 : 1), ox = m.x, oy = m.y;
-      move(m, m.dirx * cs * dt, m.diry * cs * dt);
+      var smashed = bossSmash(m, m.dirx * cs * dt, m.diry * cs * dt); move(m, m.dirx * cs * dt, m.diry * cs * dt);   // v3.10.1: krossar trädet, men rusningen tar slut
       if (Math.random() < 0.5) sparks(m.x, m.y + m.r * 0.8, shade(biome.ground[0], -0.3), 1);
       var stuck = m.x === ox && m.y === oy;
-      if (stuck || m.aiT <= 0) {
+      if (smashed && !stuck) { m.ai = 'stun'; m.aiT = C.boss.smashStun; m.chain = 0; addTrauma(0.3); }   // träd är skydd igen (Djungeljätten blev för svår när den rusade igenom)
+      else if (stuck || m.aiT <= 0) {
         if (!stuck && m.chain > 1) { m.chain--; m.ai = 'windCharge'; m.aiT = 0.35 * Df.wind; }
         else { m.ai = 'stun'; m.aiT = stuck ? 1.4 : 0.5; if (stuck) { addTrauma(0.4); sfx('slam'); } }
       }
@@ -347,6 +350,22 @@
         quota++; sparks(x, y, '#c9bfff', 12);
       }
     }
+  }
+  function bossSmash(m, dx, dy) {                               // v3.10.1: bossen fastnade vid träd (Sandkungen gräver sig förbi, därför var den svårast)
+    var l = Math.hypot(dx, dy); if (l < 1e-6 || m.hidden) return;
+    var nx = m.x + dx / l * (l + 4), ny = m.y + dy / l * (l + 4), Rr = m.r, hit = 0;
+    for (var ty = Math.floor((ny - Rr) / TS); ty <= Math.floor((ny + Rr) / TS); ty++) for (var tx = Math.floor((nx - Rr) / TS); tx <= Math.floor((nx + Rr) / TS); tx++) {
+      if (tx < 1 || ty < 1 || tx >= W - 1 || ty >= H - 1) continue;
+      var t = map[ty][tx]; if (!(t === TREE || t === ORE || (t === STONE && breakableStone(tx, ty)))) continue;   /* kantstenar, vatten och skattkammarens väggar håller */
+      var qx = clamp(nx, tx * TS, tx * TS + TS), qy = clamp(ny, ty * TS, ty * TS + TS); if (Math.hypot(nx - qx, ny - qy) >= Rr) continue;
+      var key = tx + ',' + ty, cx = (tx + 0.5) * TS, cy = (ty + 0.5) * TS;
+      if (t === ORE) { var ok2 = oreT[key] || 0; items.push({ t: 'ore', x: cx, y: cy, k: ok2 }); delete oreHp[key]; sparks(cx, cy, MET[ok2].c2, 10); }   /* malmen ramlar ut */
+      else if (t === TREE) { delete treeHp[key]; sparks(cx, cy - 6, '#8a5a2b', 10); sparks(cx, cy - 8, '#3f8a38', 12); }
+      else { delete stoneHp[key]; sparks(cx, cy, '#9a9ea6', 14); }
+      map[ty][tx] = isCave[ty][tx] ? CAVE : GRASS; markMined(tx, ty); mapDirty = true; hit++;
+    }
+    if (hit) { addTrauma(0.25); sfx('slam'); }
+    return hit;
   }
   function assignAttackers() {                                  // v3.10: högst DF().attackers monster anfaller samtidigt, de andra väntar i en ring
     var N = DF().attackers || 6, L = [];

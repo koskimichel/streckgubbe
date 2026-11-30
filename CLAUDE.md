@@ -1,4 +1,7 @@
-# Malm & Monster (Mines & Monsters), version 3.10
+# Malm & Monster (Mines & Monsters), version 3.10.1
+
+v3.10.1:
+- Bossarna fastnade vid träd (gick rakt mot gubben utan väg runt), så man kunde skjuta dem på avstånd; Sandkungen gräver sig förbi och blev därför svårast. `bossSmash(m, dx, dy)` (05) körs före `move` när bossen går och rusar: träd, grå sten (`breakableStone`) och malm som bossens cirkel når krossas (`markMined`, `mapDirty`), malmen ramlar ut som föremål. Kantstenar, vatten, skattkammarens väggar håller; rusar bossen in i kanten blir den yr som förut. Rusar den in i ett träd/sten krossas det men rusningen (och Djungeljättens serie) tar slut och bossen är yr `C.boss.smashStun` (0,9 s); annars blev Djungeljätten för svår i den täta djungeln. Går den mot kant/vatten glider den åt sidan. Test: gruppen v3.10.1.
 
 v3.10 (balans efter användarens test på kvällen, nivå 26, Medel):
 - Vanligt slag knuffar på riktigt: `C.monsters.hitPush` (300), och monstret vacklar `stagger` s (`stagger(m, t)` i 04: `m.stagT`, kan inte slå, glider bakåt). Bjässar och elit `heavy` x. Pilar knuffar `arrowPush` x och vacklar halva tiden. Knuffen avtar `kDecay = 0.85^(dt*60)` (lika oavsett bildfrekvens; förut åts 90 px/s upp av monstrets fart direkt). Bossen som förut. Obs: trycket som startar snurrladdningen är ett vanligt slag och knuffar det främsta monstret.

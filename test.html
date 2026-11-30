@@ -434,6 +434,32 @@
   }
 
   // ---------- guidning och redo-ringar (v3.9) ----------
+  async function testBossSmash() {
+    grp('v3.10.1: bossen krossar träd, sten och malm');
+    clearSaves(); await reloadGame(); var s = S(); s.setDiff('latt'); s.playSlot(1); await wait(100); ensurePlay();
+    var P = s.P, TS = CFG().tile, x, y;
+    P.maxLevel = 5; P.bossDone = 0; s.go(5); ensurePlay(); s.step(4);
+    var b = s.mons.filter(function (m) { return m.type === 'boss'; })[0];
+    if (!b) { check('bossnivån har en boss', false); return; }
+    s.mons.length = 0; s.mons.push(b); s.prey.length = 0;
+    function setup(tile) {
+      var map = s.map; for (x = 9; x <= 18; x++) for (y = 7; y <= 11; y++) map[y][x] = 0;
+      map[9][13] = tile; if (tile === 4) s.oreT['13,9'] = 1;
+      Object.assign(b, { x: 10.5 * TS, y: 9.5 * TS, ai: 'walk', aiT: 99, hidden: 0, kx: 0, ky: 0, cd: 99 });
+      Object.assign(P, { x: 17.5 * TS, y: 9.5 * TS, inv: 99, hp: 999, blocking: false });
+    }
+    setup(2); s.step(3);
+    check('en boss som går in i ett träd krossar det och går vidare', s.map[9][13] !== 2 && b.x > 13 * TS, 'ruta ' + s.map[9][13] + ', bossen x ' + (b.x / TS).toFixed(1));
+    var n0 = s.items.filter(function (it) { return it.t === 'ore' && it.k === 1; }).length;
+    setup(4); s.step(3);
+    var ore = s.items.filter(function (it) { return it.t === 'ore' && it.k === 1; }).length;
+    check('krossad malm ramlar ut och går att plocka upp', s.map[9][13] !== 4 && ore === n0 + 1, 'ruta ' + s.map[9][13] + ', järn på marken ' + ore + ' (förut ' + n0 + ')');
+    setup(2); Object.assign(b, { ai: 'charge', aiT: 2, dirx: 1, diry: 0, chain: 3 }); s.step(0.3);
+    check('en boss som rusar in i ett träd krossar det men stannar och blir yr (träd är skydd)', s.map[9][13] !== 2 && b.ai === 'stun' && b.chain === 0 && b.x < 13 * TS, 'ai ' + b.ai + ', x ' + (b.x / TS).toFixed(1));
+    setup(0); Object.assign(b, { x: 3.5 * TS, y: 9.5 * TS, ai: 'charge', aiT: 2, dirx: -1, diry: 0 }); s.step(0.6);
+    check('kanten håller: bossen som rusar in i den blir yr', s.map[9][0] === 1 && b.ai === 'stun', 'ai ' + b.ai);
+    s.mons.length = 0;
+  }
   async function testV310() {
     grp('v3.10: knuff, turordning, kvällen och röd stjärnmalm');
     clearSaves(); await reloadGame(); var s = S(); s.setDiff('medel'); s.playSlot(1); await wait(100); ensurePlay();
@@ -764,7 +790,7 @@
   async function runAll() {
     btn.disabled = true; results.length = 0; tbl.innerHTML = ''; sum.textContent = 'Kör ...';
     var t0 = performance.now();
-    var steps = [testConfig, testLevels, testOre, testForge, testCombat, testNature, testPortals, testSaves, testStory, testPowers, testGuide, testV310, testKeys, testPad, testPuzzles, testBalance];
+    var steps = [testConfig, testLevels, testOre, testForge, testCombat, testNature, testPortals, testSaves, testStory, testPowers, testGuide, testV310, testBossSmash, testKeys, testPad, testPuzzles, testBalance];
     for (var i = 0; i < steps.length; i++) {
       try { await steps[i](); } catch (e) { check('testet kraschade', false, e && e.message); }
     }
