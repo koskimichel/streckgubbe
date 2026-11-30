@@ -1,4 +1,10 @@
-# Malm & Monster (Mines & Monsters), version 3.10.1
+# Malm & Monster (Mines & Monsters), version 3.10.2
+
+v3.10.2 (användaren dog direkt mot Djungeljätten på mobilen från en ny start, Medel; gäller alla bossar):
+- Bossen gör mindre skada: `C.boss.dmgBase` 5 (var 7), `dmgPerLevel` 0,75 (var 1,1), rusningsträff `chargeHit` x1,2 (var 1,4). Medel nivå 10: 16/20 i stället för 23/33.
+- En rusning som träffar tar slut: bossen vilar `hitRest` (0,7 s) och Djungeljättens serie bryts, så den kan inte träffa två gånger direkt.
+- Djungeljättens nästa rusning i serien varnar `chainWind` (0,6 s x wind, var 0,35). Medel varnar längre: `wind` 0,85 (var 0,75), för att hinna reagera med pekskärm.
+- Test: två kontroller i gruppen v3.10.1.
 
 v3.10.1:
 - Bossarna fastnade vid träd (gick rakt mot gubben utan väg runt), så man kunde skjuta dem på avstånd; Sandkungen gräver sig förbi och blev därför svårast. `bossSmash(m, dx, dy)` (05) körs före `move` när bossen går och rusar: träd, grå sten (`breakableStone`) och malm som bossens cirkel når krossas (`markMined`, `mapDirty`), malmen ramlar ut som föremål. Kantstenar, vatten, skattkammarens väggar håller; rusar bossen in i kanten blir den yr som förut. Rusar den in i ett träd/sten krossas det men rusningen (och Djungeljättens serie) tar slut och bossen är yr `C.boss.smashStun` (0,9 s); annars blev Djungeljätten för svår i den täta djungeln. Går den mot kant/vatten glider den åt sidan. Test: gruppen v3.10.1.

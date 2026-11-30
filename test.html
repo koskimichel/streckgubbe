@@ -458,6 +458,10 @@
     check('en boss som rusar in i ett träd krossar det men stannar och blir yr (träd är skydd)', s.map[9][13] !== 2 && b.ai === 'stun' && b.chain === 0 && b.x < 13 * TS, 'ai ' + b.ai + ', x ' + (b.x / TS).toFixed(1));
     setup(0); Object.assign(b, { x: 3.5 * TS, y: 9.5 * TS, ai: 'charge', aiT: 2, dirx: -1, diry: 0 }); s.step(0.6);
     check('kanten håller: bossen som rusar in i den blir yr', s.map[9][0] === 1 && b.ai === 'stun', 'ai ' + b.ai);
+    setup(0); Object.assign(b, { x: 15.5 * TS, y: 9.5 * TS, ai: 'charge', aiT: 2, dirx: 1, diry: 0, chain: 3, cd: 0 }); Object.assign(P, { x: 16.4 * TS, inv: 0, hp: 999, spinT: 0 });
+    var hp0 = P.hp; s.step(0.15);
+    check('v3.10.2: en rusning som träffar tar slut (ingen dubbelträff, bossen vilar)', P.hp < hp0 && b.ai === 'stun' && b.chain === 0, 'ai ' + b.ai + ', chain ' + b.chain + ', skada ' + (hp0 - P.hp).toFixed(1));
+    var c = CFG().boss; check('v3.10.2: bossens skada är sänkt', c.dmgBase === 5 && c.dmgPerLevel === 0.75 && c.chargeHit === 1.2 && CFG().difficulty.medel.wind === 0.85);
     s.mons.length = 0;
   }
   async function testV310() {

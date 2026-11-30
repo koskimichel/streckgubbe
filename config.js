@@ -67,8 +67,8 @@ const CONFIG = {
   },
 
   // Boss var femte nivå (v2.2). hp/dmg = bas + perNivå * nivå
-  boss: { every: 5, hpBase: 30, hpPerLevel: 7, dmgBase: 7, dmgPerLevel: 1.1, speed: 48, chargeSpeed: 270, radius: 22,
-          slamRadius: 120, minionsAtHalf: 3, rewardOre: 6, smashStun: 0.9 },   // v3.10.1: rusar bossen in i ett träd/sten krossas det, rusningen tar slut och bossen är yr smashStun s (kanten: 1,4 s)
+  boss: { every: 5, hpBase: 30, hpPerLevel: 7, dmgBase: 5, dmgPerLevel: 0.75, chargeHit: 1.2, chainWind: 0.6, hitRest: 0.7, speed: 48, chargeSpeed: 270, radius: 22,
+          slamRadius: 120, minionsAtHalf: 3, rewardOre: 6, smashStun: 0.9 },   // v3.10.2: mindre skada (var 7 + 1,1/nivå, rusning x1,4), Djungeljättens nästa rusning varnar längre (chainWind, var 0,35), en rusning som träffar tar slut och bossen vilar hitRest s. v3.10.1: rusar bossen in i ett träd/sten krossas det, rusningen tar slut och bossen är yr smashStun s (kanten: 1,4 s)
 
   // Spindelns nät (v2.2)
   spider: { shotSpeed: 170, shotCooldown: 2.2, range: 230, slowTime: 1.6, slowFactor: 0.5, shotDamage: 1 },
@@ -136,7 +136,7 @@ const CONFIG = {
   difficulty: {
     latt:  { mHp: 0.7, mDmg: 0.6, bHp: 0.7, gap: [2.5, 4.5], wind: 1.3,  keep: 1.0,  minions: 2, attackers: 4, regen: 0.25, invMul: 1.6, quiverCap: [15, 20, 25, 30, 35, 40] },   // v3.2: snällare
     //       regen = hjärtan per sekund när inget monster är nära och man inte blivit träffad på 3 s; invMul = längre skydd efter träff
-    medel: { mHp: 1.4, mDmg: 1.3, bHp: 2.0, gap: [1.5, 2.5], wind: 0.75, keep: 0.5,  minions: 4, attackers: 6, oreMul: 0.85, bonusYield: false, metalDrop: 0.1, costMul: [1.2, 1.5, 2.0, 2.6, 1.4] },
+    medel: { mHp: 1.4, mDmg: 1.3, bHp: 2.0, gap: [1.5, 2.5], wind: 0.85, keep: 0.5,  minions: 4, attackers: 6, oreMul: 0.85, bonusYield: false, metalDrop: 0.1, costMul: [1.2, 1.5, 2.0, 2.6, 1.4] },
     svar:  { mHp: 1.8, mDmg: 1.7, bHp: 3.0, gap: [1.0, 1.8], wind: 0.55, keep: 0.0,  minions: 5, attackers: 8, oreMul: 0.8, bonusYield: false, metalDrop: 0.08, costMul: [1.3, 1.7, 2.2, 2.9, 1.6] }
     // v3.6: oreMul = andel malm per nivå, bonusYield = dubbel malm med bättre hacka (bara Lätt), metalDrop = chans att monster tappar metall,
     //       costMul = metallpriset gånger detta (koppar, järn, guld, stjärnmalm, röd stjärnmalm). attackers (v3.10) = högst så många monster anfaller samtidigt, de andra väntar i en ring.

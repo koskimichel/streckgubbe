@@ -1267,7 +1267,7 @@
       var stuck = m.x === ox && m.y === oy;
       if (smashed && !stuck) { m.ai = 'stun'; m.aiT = C.boss.smashStun; m.chain = 0; addTrauma(0.3); }   // träd är skydd igen (Djungeljätten blev för svår när den rusade igenom)
       else if (stuck || m.aiT <= 0) {
-        if (!stuck && m.chain > 1) { m.chain--; m.ai = 'windCharge'; m.aiT = 0.35 * Df.wind; }
+        if (!stuck && m.chain > 1) { m.chain--; m.ai = 'windCharge'; m.aiT = B.chainWind * Df.wind; }   // v3.10.2: hinner se nästa rusning (var 0,35)
         else { m.ai = 'stun'; m.aiT = stuck ? 1.4 : 0.5; if (stuck) { addTrauma(0.4); sfx('slam'); } }
       }
     } else if (m.ai === 'windSlam') {
@@ -1299,7 +1299,13 @@
         if (Math.hypot(P.x - m.x, P.y - m.y) < 46) hurtPlayer(m.dmg * 1.2, m.x, m.y);
       }
     } else if (m.aiT <= 0) { m.ai = 'walk'; m.aiT = (Df.gap[0] + Math.random() * (Df.gap[1] - Df.gap[0])) * (m.phase2 ? 0.7 : 1); }
-    if (!m.hidden && d < m.r + P.r + 3 && m.cd <= 0 && hurtPlayer(m.ai === 'charge' ? m.dmg * 1.4 : m.dmg, m.x, m.y, m)) m.cd = 0.8;
+    if (!m.hidden && d < m.r + P.r + 3 && m.cd <= 0) {
+      var wasCharge = m.ai === 'charge';
+      if (hurtPlayer(wasCharge ? m.dmg * B.chargeHit : m.dmg, m.x, m.y, m)) {
+        m.cd = 0.8;
+        if (wasCharge) { m.ai = 'stun'; m.aiT = B.hitRest; m.chain = 0; }   // v3.10.2: en rusning som träffar tar slut, inga dubbelträffar
+      }
+    }
     if (!m.phase2 && m.hp < m.maxHp / 2) {                        // andra fasen: snabbare, stenregn och hjälpare
       m.phase2 = true; say(biome.boss + ' blir rasande och kallar på hjälp!'); sfx('summon'); addTrauma(0.5);
       for (var i = 0; i < Df.minions + lapOf(level); i++) {
@@ -3032,7 +3038,7 @@
     stick(0, 0, 0.8, -0.6, 0, { sword: true, len: 26, col: '#ffe14d', glow: 'rgba(255,225,77,0.3)' }, time * 3, false);
     g.restore();
     chalkTitle('Malm & Monster', cx, 194, 56);
-    g.font = 'bold 15px ' + TXT; g.fillStyle = PAL.bolt; g.fillText('Mines & Monsters, version 3.10.1', cx, 232);
+    g.font = 'bold 15px ' + TXT; g.fillStyle = PAL.bolt; g.fillText('Mines & Monsters, version 3.10.2', cx, 232);
     for (i = 0; i < SLOT_N; i++) {                              // tre sparplatser
       var c = cardRect(i), s = slots[i], del = confirmDel.i === i && time < confirmDel.until, pick = newPick === i;
       tag(c.x, c.y, c.w, c.h);
